@@ -1,0 +1,880 @@
+{
+  "institutions": [
+    {
+      "_id": {
+        "$oid": "000000000000000000000001"
+      },
+      "name": "Colegio Ejemplo",
+      "active": true,
+      "settings": {
+        "timeZone": "America/La_Paz",
+        "activeAcademicYear": 2026,
+        "reviewTime": "20:00",
+        "automationEnabled": false
+      }
+    }
+  ],
+  "users": [
+    {
+      "_id": {
+        "$oid": "000000000000000000000002"
+      },
+      "profile": {
+        "displayName": "Docente Demo"
+      },
+      "active": true,
+      "preferences": {
+        "theme": "system"
+      },
+      "username": "demo-admin",
+      "systemRole": "owner"
+    },
+    {
+      "_id": {
+        "$oid": "000000000000000000000003"
+      },
+      "profile": {
+        "displayName": "Luzmin Demo"
+      },
+      "active": true,
+      "preferences": {
+        "theme": "system"
+      },
+      "username": "demo-assistant",
+      "systemRole": "assistant"
+    },
+    {
+      "_id": {
+        "$oid": "000000000000000000000004"
+      },
+      "profile": {
+        "displayName": "Ana Demo"
+      },
+      "active": true,
+      "preferences": {
+        "theme": "system"
+      },
+      "studentCode": "EST-000101",
+      "identityNumber": "DEMO-A",
+      "classroomUserId": "demo-u1"
+    }
+  ],
+  "memberships": [
+    {
+      "_id": {
+        "$oid": "000000000000000000000005"
+      },
+      "institutionId": {
+        "$oid": "000000000000000000000001"
+      },
+      "userId": {
+        "$oid": "000000000000000000000002"
+      },
+      "roles": [
+        "admin"
+      ],
+      "active": true
+    },
+    {
+      "_id": {
+        "$oid": "000000000000000000000006"
+      },
+      "institutionId": {
+        "$oid": "000000000000000000000001"
+      },
+      "userId": {
+        "$oid": "000000000000000000000003"
+      },
+      "roles": [
+        "assistant"
+      ],
+      "active": true
+    },
+    {
+      "_id": {
+        "$oid": "000000000000000000000007"
+      },
+      "institutionId": {
+        "$oid": "000000000000000000000001"
+      },
+      "userId": {
+        "$oid": "000000000000000000000004"
+      },
+      "roles": [
+        "student"
+      ],
+      "active": true
+    }
+  ],
+  "courses": [
+    {
+      "_id": {
+        "$oid": "000000000000000000000008"
+      },
+      "institutionId": {
+        "$oid": "000000000000000000000001"
+      },
+      "academicYear": 2026,
+      "level": "secondary",
+      "grade": 3,
+      "section": "A",
+      "shift": "morning",
+      "active": true
+    },
+    {
+      "_id": {
+        "$oid": "000000000000000000000009"
+      },
+      "institutionId": {
+        "$oid": "000000000000000000000001"
+      },
+      "academicYear": 2026,
+      "level": "secondary",
+      "grade": 3,
+      "section": "B",
+      "shift": "morning",
+      "active": true
+    }
+  ],
+  "subjects": [
+    {
+      "_id": {
+        "$oid": "00000000000000000000000a"
+      },
+      "institutionId": {
+        "$oid": "000000000000000000000001"
+      },
+      "name": "Diseño Gráfico",
+      "active": true
+    }
+  ],
+  "periods": [
+    {
+      "_id": {
+        "$oid": "00000000000000000000000b"
+      },
+      "institutionId": {
+        "$oid": "000000000000000000000001"
+      },
+      "academicYear": 2026,
+      "ordinal": 1,
+      "isCurrent": false
+    },
+    {
+      "_id": {
+        "$oid": "00000000000000000000000c"
+      },
+      "institutionId": {
+        "$oid": "000000000000000000000001"
+      },
+      "academicYear": 2026,
+      "ordinal": 2,
+      "isCurrent": false
+    },
+    {
+      "_id": {
+        "$oid": "00000000000000000000000d"
+      },
+      "institutionId": {
+        "$oid": "000000000000000000000001"
+      },
+      "academicYear": 2026,
+      "ordinal": 3,
+      "isCurrent": true
+    }
+  ],
+  "classes": [
+    {
+      "_id": {
+        "$oid": "00000000000000000000000e"
+      },
+      "institutionId": {
+        "$oid": "000000000000000000000001"
+      },
+      "academicYear": 2026,
+      "subjectId": {
+        "$oid": "00000000000000000000000a"
+      },
+      "courseIds": [
+        {
+          "$oid": "000000000000000000000008"
+        },
+        {
+          "$oid": "000000000000000000000009"
+        }
+      ],
+      "teacherMembershipId": {
+        "$oid": "000000000000000000000005"
+      },
+      "specialtyBlockCode": "TECH-3",
+      "classroomCourseId": "demo-design",
+      "grants": [
+        {
+          "membershipId": {
+            "$oid": "000000000000000000000006"
+          },
+          "permissions": [
+            "compareGrades",
+            "prepareAdjustments"
+          ],
+          "grantedBy": {
+            "$oid": "000000000000000000000005"
+          },
+          "grantedAt": {
+            "$date": "2026-10-20T12:00:00Z"
+          }
+        }
+      ],
+      "gradingTerms": [
+        {
+          "periodId": {
+            "$oid": "00000000000000000000000b"
+          },
+          "categories": [
+            {
+              "categoryId": {
+                "$oid": "000000000000000000000066"
+              },
+              "code": "practice",
+              "maxPoints": 40,
+              "active": true,
+              "averageVisible": false,
+              "name": "Prácticas"
+            },
+            {
+              "categoryId": {
+                "$oid": "000000000000000000000067"
+              },
+              "code": "exam",
+              "maxPoints": 45,
+              "active": true,
+              "averageVisible": false,
+              "name": "Exámenes"
+            }
+          ]
+        },
+        {
+          "periodId": {
+            "$oid": "00000000000000000000000c"
+          },
+          "categories": [
+            {
+              "categoryId": {
+                "$oid": "000000000000000000000068"
+              },
+              "code": "practice",
+              "maxPoints": 40,
+              "active": true,
+              "averageVisible": false,
+              "name": "Prácticas"
+            },
+            {
+              "categoryId": {
+                "$oid": "000000000000000000000069"
+              },
+              "code": "exam",
+              "maxPoints": 45,
+              "active": true,
+              "averageVisible": false,
+              "name": "Exámenes"
+            }
+          ]
+        },
+        {
+          "periodId": {
+            "$oid": "00000000000000000000000d"
+          },
+          "categories": [
+            {
+              "categoryId": {
+                "$oid": "00000000000000000000006a"
+              },
+              "code": "practice",
+              "maxPoints": 40,
+              "active": true,
+              "averageVisible": true,
+              "averagePublishedBy": {
+                "$oid": "000000000000000000000005"
+              },
+              "averagePublishedAt": {
+                "$date": "2026-10-20T16:00:00Z"
+              },
+              "name": "Prácticas"
+            },
+            {
+              "categoryId": {
+                "$oid": "00000000000000000000006b"
+              },
+              "code": "exam",
+              "maxPoints": 45,
+              "active": true,
+              "averageVisible": false,
+              "name": "Exámenes"
+            }
+          ]
+        }
+      ],
+      "revision": 1
+    }
+  ],
+  "enrollments": [
+    {
+      "_id": {
+        "$oid": "00000000000000000000000f"
+      },
+      "courseId": {
+        "$oid": "000000000000000000000008"
+      },
+      "studentMembershipId": {
+        "$oid": "000000000000000000000007"
+      },
+      "status": "active"
+    }
+  ],
+  "classEnrollments": [
+    {
+      "_id": {
+        "$oid": "000000000000000000000010"
+      },
+      "classId": {
+        "$oid": "00000000000000000000000e"
+      },
+      "enrollmentId": {
+        "$oid": "00000000000000000000000f"
+      },
+      "institutionId": {
+        "$oid": "000000000000000000000001"
+      },
+      "academicYear": 2026,
+      "studentMembershipId": {
+        "$oid": "000000000000000000000007"
+      },
+      "specialtyBlockCode": "TECH-3",
+      "status": "active",
+      "startsAt": {
+        "$date": "2026-10-20T12:10:00Z"
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "_id": {
+        "$oid": "000000000000000000000011"
+      },
+      "classId": {
+        "$oid": "00000000000000000000000e"
+      },
+      "periodId": {
+        "$oid": "00000000000000000000000d"
+      },
+      "categoryId": {
+        "$oid": "00000000000000000000006a"
+      },
+      "code": "P1",
+      "title": "Diseño de un afiche",
+      "maxScore": 40,
+      "externalId": "demo-p1",
+      "active": true
+    }
+  ],
+  "importBatches": [
+    {
+      "_id": {
+        "$oid": "000000000000000000000012"
+      },
+      "classId": {
+        "$oid": "00000000000000000000000e"
+      },
+      "periodId": {
+        "$oid": "00000000000000000000000d"
+      },
+      "requestId": "demo-import",
+      "source": "classroom",
+      "startedAt": {
+        "$date": "2026-10-20T14:00:00Z"
+      },
+      "status": "completed"
+    }
+  ],
+  "importRows": [
+    {
+      "_id": {
+        "$oid": "000000000000000000000013"
+      },
+      "importBatchId": {
+        "$oid": "000000000000000000000012"
+      },
+      "assessmentId": {
+        "$oid": "000000000000000000000011"
+      },
+      "classEnrollmentId": {
+        "$oid": "000000000000000000000010"
+      },
+      "externalSubmissionId": "demo-work",
+      "score": 1,
+      "maxScore": 40,
+      "status": "matched",
+      "readAt": {
+        "$date": "2026-10-20T14:01:00Z"
+      }
+    }
+  ],
+  "grades": [
+    {
+      "_id": {
+        "$oid": "000000000000000000000014"
+      },
+      "assessmentId": {
+        "$oid": "000000000000000000000011"
+      },
+      "classEnrollmentId": {
+        "$oid": "000000000000000000000010"
+      },
+      "assignmentStatus": "assigned",
+      "revision": 2,
+      "original": {
+        "score": 1,
+        "importRowId": {
+          "$oid": "000000000000000000000013"
+        }
+      },
+      "hasDiscrepancy": true,
+      "published": {
+        "score": 36,
+        "result": "graded",
+        "version": 2,
+        "revision": 2,
+        "syncAttemptId": {
+          "$oid": "00000000000000000000001f"
+        },
+        "publishedAt": {
+          "$date": "2026-10-20T19:09:00Z"
+        }
+      },
+      "latestSyncAttemptId": {
+        "$oid": "00000000000000000000001f"
+      },
+      "approvedReviewItemId": {
+        "$oid": "00000000000000000000001e"
+      }
+    }
+  ],
+  "sheetMappings": [
+    {
+      "_id": {
+        "$oid": "000000000000000000000015"
+      },
+      "classId": {
+        "$oid": "00000000000000000000000e"
+      },
+      "periodId": {
+        "$oid": "00000000000000000000000d"
+      },
+      "courseId": {
+        "$oid": "000000000000000000000008"
+      },
+      "version": 1,
+      "spreadsheetRef": "demo-book",
+      "sheetRef": "demo-3A",
+      "studentCodeColumn": "A",
+      "columns": [
+        {
+          "assessmentId": {
+            "$oid": "000000000000000000000011"
+          },
+          "column": "L",
+          "expectedHeader": "P1 Diseño de un afiche"
+        }
+      ],
+      "active": true
+    }
+  ],
+  "gradeHistory": [
+    {
+      "_id": {
+        "$oid": "000000000000000000000016"
+      },
+      "gradeId": {
+        "$oid": "000000000000000000000014"
+      },
+      "revision": 1,
+      "previousScore": null,
+      "score": 1,
+      "reason": "Importación revisada",
+      "result": "notSubmitted",
+      "sequence": 1,
+      "action": "proposed",
+      "createdAt": {
+        "$date": "2026-10-20T15:00:00Z"
+      },
+      "importRowId": {
+        "$oid": "000000000000000000000013"
+      },
+      "service": "notika"
+    },
+    {
+      "_id": {
+        "$oid": "00000000000000000000001a"
+      },
+      "gradeId": {
+        "$oid": "000000000000000000000014"
+      },
+      "revision": 1,
+      "previousScore": null,
+      "score": 1,
+      "reason": "Importación revisada",
+      "result": "notSubmitted",
+      "sequence": 2,
+      "action": "published",
+      "service": "notika",
+      "syncAttemptId": {
+        "$oid": "000000000000000000000019"
+      },
+      "createdAt": {
+        "$date": "2026-10-20T15:09:00Z"
+      },
+      "publicationVersion": 1
+    },
+    {
+      "_id": {
+        "$oid": "00000000000000000000001c"
+      },
+      "gradeId": {
+        "$oid": "000000000000000000000014"
+      },
+      "revision": 2,
+      "previousScore": 1,
+      "score": 36,
+      "reason": "Recuperación",
+      "result": "graded",
+      "sequence": 1,
+      "action": "proposed",
+      "actorMembershipId": {
+        "$oid": "000000000000000000000006"
+      },
+      "createdAt": {
+        "$date": "2026-10-20T19:00:00Z"
+      }
+    },
+    {
+      "_id": {
+        "$oid": "000000000000000000000020"
+      },
+      "gradeId": {
+        "$oid": "000000000000000000000014"
+      },
+      "revision": 2,
+      "previousScore": 1,
+      "score": 36,
+      "reason": "Recuperación",
+      "result": "graded",
+      "sequence": 2,
+      "action": "published",
+      "service": "notika",
+      "syncAttemptId": {
+        "$oid": "00000000000000000000001f"
+      },
+      "createdAt": {
+        "$date": "2026-10-20T19:09:00Z"
+      },
+      "publicationVersion": 2
+    }
+  ],
+  "reviewBatches": [
+    {
+      "_id": {
+        "$oid": "000000000000000000000017"
+      },
+      "classId": {
+        "$oid": "00000000000000000000000e"
+      },
+      "mode": "manual",
+      "teacherMembershipId": {
+        "$oid": "000000000000000000000005"
+      },
+      "createdAt": {
+        "$date": "2026-10-20T15:01:00Z"
+      },
+      "reauthenticatedAt": {
+        "$date": "2026-10-20T15:02:00Z"
+      }
+    },
+    {
+      "_id": {
+        "$oid": "00000000000000000000001d"
+      },
+      "classId": {
+        "$oid": "00000000000000000000000e"
+      },
+      "mode": "manual",
+      "teacherMembershipId": {
+        "$oid": "000000000000000000000005"
+      },
+      "createdAt": {
+        "$date": "2026-10-20T19:01:00Z"
+      },
+      "reauthenticatedAt": {
+        "$date": "2026-10-20T19:02:00Z"
+      }
+    }
+  ],
+  "reviewItems": [
+    {
+      "_id": {
+        "$oid": "000000000000000000000018"
+      },
+      "reviewBatchId": {
+        "$oid": "000000000000000000000017"
+      },
+      "gradeHistoryId": {
+        "$oid": "000000000000000000000016"
+      },
+      "gradeId": {
+        "$oid": "000000000000000000000014"
+      },
+      "revision": 1,
+      "decision": "approved",
+      "decidedBy": {
+        "$oid": "000000000000000000000005"
+      },
+      "decidedAt": {
+        "$date": "2026-10-20T15:03:00Z"
+      }
+    },
+    {
+      "_id": {
+        "$oid": "00000000000000000000001e"
+      },
+      "reviewBatchId": {
+        "$oid": "00000000000000000000001d"
+      },
+      "gradeHistoryId": {
+        "$oid": "00000000000000000000001c"
+      },
+      "gradeId": {
+        "$oid": "000000000000000000000014"
+      },
+      "revision": 2,
+      "decision": "approved",
+      "decidedBy": {
+        "$oid": "000000000000000000000005"
+      },
+      "decidedAt": {
+        "$date": "2026-10-20T19:03:00Z"
+      }
+    }
+  ],
+  "syncAttempts": [
+    {
+      "_id": {
+        "$oid": "000000000000000000000019"
+      },
+      "reviewItemId": {
+        "$oid": "000000000000000000000018"
+      },
+      "gradeId": {
+        "$oid": "000000000000000000000014"
+      },
+      "revision": 1,
+      "sheetMappingId": {
+        "$oid": "000000000000000000000015"
+      },
+      "mappingVersion": 1,
+      "operationId": "demo-sync-1",
+      "attemptNumber": 1,
+      "studentCode": "EST-000101",
+      "cell": "L7",
+      "sentScore": 1,
+      "readScore": 1,
+      "status": "verified",
+      "writtenAt": {
+        "$date": "2026-10-20T15:05:00Z"
+      },
+      "verifiedAt": {
+        "$date": "2026-10-20T15:08:00Z"
+      }
+    },
+    {
+      "_id": {
+        "$oid": "00000000000000000000001f"
+      },
+      "reviewItemId": {
+        "$oid": "00000000000000000000001e"
+      },
+      "gradeId": {
+        "$oid": "000000000000000000000014"
+      },
+      "revision": 2,
+      "sheetMappingId": {
+        "$oid": "000000000000000000000015"
+      },
+      "mappingVersion": 1,
+      "operationId": "demo-sync-2",
+      "attemptNumber": 1,
+      "studentCode": "EST-000101",
+      "cell": "L7",
+      "sentScore": 36,
+      "readScore": 36,
+      "status": "verified",
+      "writtenAt": {
+        "$date": "2026-10-20T19:05:00Z"
+      },
+      "verifiedAt": {
+        "$date": "2026-10-20T19:08:00Z"
+      }
+    }
+  ],
+  "averagePublications": [
+    {
+      "_id": {
+        "$oid": "00000000000000000000001b"
+      },
+      "classId": {
+        "$oid": "00000000000000000000000e"
+      },
+      "periodId": {
+        "$oid": "00000000000000000000000d"
+      },
+      "categoryId": {
+        "$oid": "00000000000000000000006a"
+      },
+      "classEnrollmentId": {
+        "$oid": "000000000000000000000010"
+      },
+      "version": 1,
+      "score": 1,
+      "maxPoints": 40,
+      "gradeVersions": [
+        {
+          "gradeId": {
+            "$oid": "000000000000000000000014"
+          },
+          "version": 1
+        }
+      ],
+      "publishedAt": {
+        "$date": "2026-10-20T16:00:00Z"
+      },
+      "supersededAt": {
+        "$date": "2026-10-20T19:09:00Z"
+      }
+    },
+    {
+      "_id": {
+        "$oid": "000000000000000000000021"
+      },
+      "classId": {
+        "$oid": "00000000000000000000000e"
+      },
+      "periodId": {
+        "$oid": "00000000000000000000000d"
+      },
+      "categoryId": {
+        "$oid": "00000000000000000000006a"
+      },
+      "classEnrollmentId": {
+        "$oid": "000000000000000000000010"
+      },
+      "version": 2,
+      "score": 36,
+      "maxPoints": 40,
+      "gradeVersions": [
+        {
+          "gradeId": {
+            "$oid": "000000000000000000000014"
+          },
+          "version": 2
+        }
+      ],
+      "publishedAt": {
+        "$date": "2026-10-20T19:09:00Z"
+      }
+    }
+  ],
+  "notificationBatches": [
+    {
+      "_id": {
+        "$oid": "000000000000000000000022"
+      },
+      "classId": {
+        "$oid": "00000000000000000000000e"
+      },
+      "adminId": {
+        "$oid": "000000000000000000000005"
+      },
+      "requestId": "demo-notice",
+      "channels": [
+        "inbox"
+      ],
+      "message": "Tienes una calificación actualizada.",
+      "authorizedAt": {
+        "$date": "2026-10-20T19:20:00Z"
+      }
+    }
+  ],
+  "notifications": [
+    {
+      "_id": {
+        "$oid": "000000000000000000000023"
+      },
+      "notificationBatchId": {
+        "$oid": "000000000000000000000022"
+      },
+      "userId": {
+        "$oid": "000000000000000000000004"
+      },
+      "gradeVersions": [
+        {
+          "gradeId": {
+            "$oid": "000000000000000000000014"
+          },
+          "version": 2
+        }
+      ],
+      "status": "delivered",
+      "deliveredAt": {
+        "$date": "2026-10-20T19:21:00Z"
+      }
+    }
+  ],
+  "devices": [
+    {
+      "_id": {
+        "$oid": "000000000000000000000024"
+      },
+      "userId": {
+        "$oid": "000000000000000000000004"
+      },
+      "platform": "android",
+      "pushEnabled": false,
+      "active": true
+    }
+  ],
+  "auditEvents": [
+    {
+      "_id": {
+        "$oid": "000000000000000000000025"
+      },
+      "institutionId": {
+        "$oid": "000000000000000000000001"
+      },
+      "classId": {
+        "$oid": "00000000000000000000000e"
+      },
+      "actorMembershipId": {
+        "$oid": "000000000000000000000005"
+      },
+      "action": "approveRevision",
+      "target": {
+        "collection": "reviewItems",
+        "documentId": {
+          "$oid": "00000000000000000000001e"
+        }
+      },
+      "status": "success",
+      "createdAt": {
+        "$date": "2026-10-20T19:03:00Z"
+      }
+    }
+  ]
+}

@@ -1,0 +1,166 @@
+[
+  {
+    "collection": "users",
+    "key": {
+      "studentCode": 1
+    },
+    "unique": true,
+    "partialFilterExpression": {
+      "studentCode": {
+        "$type": "string"
+      }
+    }
+  },
+  {
+    "collection": "users",
+    "key": {
+      "username": 1
+    },
+    "unique": true,
+    "partialFilterExpression": {
+      "username": {
+        "$type": "string"
+      }
+    }
+  },
+  {
+    "collection": "users",
+    "key": {
+      "identityNumber": 1
+    },
+    "unique": true,
+    "partialFilterExpression": {
+      "identityNumber": {
+        "$type": "string"
+      }
+    }
+  },
+  {
+    "collection": "memberships",
+    "key": {
+      "institutionId": 1,
+      "userId": 1
+    },
+    "unique": true
+  },
+  {
+    "collection": "periods",
+    "key": {
+      "institutionId": 1,
+      "academicYear": 1,
+      "ordinal": 1
+    },
+    "unique": true
+  },
+  {
+    "collection": "periods",
+    "key": {
+      "institutionId": 1,
+      "academicYear": 1
+    },
+    "unique": true,
+    "partialFilterExpression": {
+      "isCurrent": true
+    }
+  },
+  {
+    "collection": "enrollments",
+    "key": {
+      "courseId": 1,
+      "studentMembershipId": 1
+    },
+    "unique": true
+  },
+  {
+    "collection": "classEnrollments",
+    "key": {
+      "classId": 1,
+      "enrollmentId": 1
+    },
+    "unique": true
+  },
+  {
+    "collection": "classEnrollments",
+    "key": {
+      "institutionId": 1,
+      "academicYear": 1,
+      "studentMembershipId": 1,
+      "specialtyBlockCode": 1
+    },
+    "unique": true,
+    "partialFilterExpression": {
+      "status": "active",
+      "specialtyBlockCode": {
+        "$type": "string"
+      }
+    }
+  },
+  {
+    "collection": "grades",
+    "key": {
+      "assessmentId": 1,
+      "classEnrollmentId": 1
+    },
+    "unique": true
+  },
+  {
+    "collection": "gradeHistory",
+    "key": {
+      "gradeId": 1,
+      "revision": 1,
+      "sequence": 1
+    },
+    "unique": true
+  },
+  {
+    "collection": "importBatches",
+    "key": {
+      "classId": 1,
+      "requestId": 1
+    },
+    "unique": true
+  },
+  {
+    "collection": "reviewItems",
+    "key": {
+      "reviewBatchId": 1,
+      "gradeId": 1,
+      "revision": 1
+    },
+    "unique": true
+  },
+  {
+    "collection": "syncAttempts",
+    "key": {
+      "operationId": 1,
+      "attemptNumber": 1
+    },
+    "unique": true
+  },
+  {
+    "collection": "averagePublications",
+    "key": {
+      "classEnrollmentId": 1,
+      "periodId": 1,
+      "categoryId": 1,
+      "version": 1
+    },
+    "unique": true
+  },
+  {
+    "collection": "notificationBatches",
+    "key": {
+      "adminId": 1,
+      "requestId": 1
+    },
+    "unique": true
+  },
+  {
+    "collection": "notifications",
+    "key": {
+      "notificationBatchId": 1,
+      "userId": 1
+    },
+    "unique": true
+  }
+]

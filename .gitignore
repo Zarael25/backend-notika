@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+coverage/
+*.log
+*.pem
+*.key
+
+# Registros de notas y exportaciones locales
+*.xlsx
+*.xls
+*.xlsm
+*.csv
