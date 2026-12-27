@@ -1,5 +1,5 @@
 import { defineSchema } from '../../../database/define-schema';
-import { text, optionalText, flag, date, points, integer, choice, ref, id, embedded, list, distinct } from '../../../database/fields';
+import { text, optionalText, optionalBlock, flag, date, points, integer, choice, ref, id, embedded, list, distinct } from '../../../database/fields';
 
 const institutionId = ref('institutions');
 
@@ -25,8 +25,12 @@ category.pre('validate', function() {
 
 const term = embedded({periodId:ref('periods'),categories:list(category,'code',2)});
 
-export const classSchema = defineSchema('classes', {...annual,subjectId:ref('subjects'),courseIds:list(ref('courses')),teacherMembershipId:ref('memberships'),
-    specialtyBlockCode:optionalText,classroomCourseId:optionalText,grants:list(grant,'membershipId',0),
+export const classSchema = defineSchema('classes', {...annual,subjectId:ref('subjects'),courseIds:list(ref('courses')),
+    teacherId:ref('teachers',false), teacherMembershipId:ref('memberships',false),
+    specialtyBlockCode:optionalBlock,classroomCourseId:optionalText,grants:list(grant,'membershipId',0),
     gradingTerms:{...list(term,'periodId'),validate:(terms:any[])=>terms.length===3 &&
       distinct(terms.map(t=>t.periodId)) && distinct(terms.flatMap(t=>t.categories.map((c:any)=>c.categoryId)))},
-    revision:integer});
+    revision:integer}, (row, requireRule) => {
+  // Preserve historical classes while keeping a single responsible teacher.
+  requireRule(Boolean(row.teacherId) !== Boolean(row.teacherMembershipId), 'teacherId');
+});

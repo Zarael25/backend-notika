@@ -9,7 +9,7 @@ after(()=>db.destroy());
 const models = registerModels(db);
 const rows = build();
 const decode = obj => mongoose.mongo.BSON.EJSON.deserialize(obj);
-test('23 models validate all 259 documents without losing fields',async()=>{
+test('24 models validate all 259 documents without losing fields',async()=>{
   assert.deepEqual(Object.keys(models).sort(),Object.keys(rows).sort());
   assert.equal(Object.values(rows).flat().length,259);
   for(const [key,items] of Object.entries(rows)) for(const item of items){
@@ -20,8 +20,8 @@ test('23 models validate all 259 documents without losing fields',async()=>{
 });
 test('all unique keys and partial filters match the catalog',()=>{
   const expected=load('indexes.json').filter(x=>x.unique);
-  assert.equal(expected.length,19);
-  assert.equal(Object.values(models).flatMap(m=>m.schema.indexes()).length,19);
+  assert.equal(expected.length,22);
+  assert.equal(Object.values(models).flatMap(m=>m.schema.indexes()).length,22);
   for(const spec of expected){
     const pair=models[spec.collection].schema.indexes().find(([key])=>JSON.stringify(key)===JSON.stringify(spec.key));
     assert.equal(pair[1].unique,true);
@@ -75,4 +75,38 @@ test('global identities do not require memberships and cannot be students',async
     await assert.rejects(new models.users({...decode(rows.users[2]),systemRole}).validate());
   }
   await assert.rejects(new models.users({...decode(rows.users[0]),systemRole:'admin'}).validate());
+});
+
+test('teachers are independent of accounts and classes keep exactly one teacher reference',async()=>{
+  const institutionId = new mongoose.Types.ObjectId();
+  const teacher = new models.teachers({institutionId,displayName:'Docente de prueba'});
+  await teacher.validate();
+  assert.equal(teacher.userId,undefined);
+  assert.equal(teacher.active,true);
+  await assert.rejects(new models.teachers({institutionId,displayName:'  '}).validate());
+  const group = decode(rows.classes[0]);
+  group.teacherId=teacher._id;
+  await assert.rejects(new models.classes(group).validate());
+  delete group.teacherMembershipId;
+  await new models.classes(group).validate();
+  delete group.teacherId;
+  await assert.rejects(new models.classes(group).validate());
+});
+
+test('subject colors and institutional block codes are normalized and validated',async()=>{
+  const school = decode(rows.institutions[0]);
+  school.exclusiveBlocks=[{code:' tech ',name:'Tecnología'},{code:'PE',name:'Educación Física'}];
+  const document = new models.institutions(school);
+  await document.validate();
+  assert.equal(document.exclusiveBlocks[0].code,'TECH');
+  school.exclusiveBlocks.push({code:'TECH',name:'Repetido'});
+  await assert.rejects(new models.institutions(school).validate());
+  const fields={institutionId:school._id,name:'Diseño',color:'#ab35cd',specialtyBlockCode:' tech '};
+  const subject = new models.subjects(fields);
+  await subject.validate();
+  assert.equal(subject.color,'#AB35CD');
+  assert.equal(subject.specialtyBlockCode,'TECH');
+  for (const color of ['red','#000','112233','#ZZ0000','',null]) {
+    await assert.rejects(new models.subjects({...fields,color}).validate());
+  }
 });

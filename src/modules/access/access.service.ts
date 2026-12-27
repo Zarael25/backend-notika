@@ -91,13 +91,13 @@ export class AccessService {
 
   async recent(header: string) {
     const { user, scope } = await this.auth.authenticate(header);
-    if (scope.systemRole !== 'owner') {
+    if (user.session.channel !== 'web' || scope.systemRole !== 'owner') {
       await record(this.db, {actorUserId:user._id, actorRole:scope.systemRole ?? 'student',
         action:'readAudit', status:'denied', target:{collection:'users', documentId:user._id}});
       throw new ForbiddenException();
     }
     return this.db.models.auditEvents.find({actorRole:{$in:['owner','assistant']}})
-      .select('actorUserId actorRole action status target createdAt classId institutionId permissions')
+      .select('actorUserId actorRole action status target createdAt classId institutionId permissions academicYear courseBefore courseAfter')
       .sort({createdAt:-1,_id:-1}).limit(50).lean();
   }
 }

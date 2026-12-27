@@ -1,5 +1,6 @@
 import { ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
+import { defaultSubjectColor } from '../subjects/schemas/subject.schema';
 import { AuthService } from '../auth/auth.service';
 
 type Category = { categoryId: unknown; code: string; name: string; active: boolean;
@@ -69,7 +70,7 @@ export class AcademicService {
         if (!term) throw new ConflictException();
         return [{
           classEnrollmentId: seat._id, classId: group._id,
-          subject: { id: subject._id, name: subject.name }, specialtyBlockCode: block,
+          subject: { id: subject._id, name: subject.name, color: subject.color ?? defaultSubjectColor }, specialtyBlockCode: block,
           categories: term.categories.filter(c => c.active).map(c => ({
             id: c.categoryId, code: c.code, name: c.name, maxPoints: c.maxPoints,
             averageVisible: c.averageVisible === true,

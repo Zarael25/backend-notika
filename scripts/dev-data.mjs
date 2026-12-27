@@ -13,7 +13,7 @@ export function allowed(env) {
     createHash('sha256').update(new URL(env.MONGODB_URI).host).digest('hex') === hostPin;
 }
 
-export async function withDev(run) {
+export async function withDev(run, { prepareTeachers = false } = {}) {
   process.loadEnvFile();
   assert(allowed(process.env));
   const c = mongoose.createConnection();
@@ -25,7 +25,13 @@ export async function withDev(run) {
     const { authInfo } = await db.admin().command({connectionStatus:1});
     assert.deepEqual(authInfo.authenticatedUserRoles,[{role:'readWrite',db:'notika_dev'}]);
     assert.deepEqual(authInfo.authenticatedUsers,[{user:'notika_api_dev',db:'admin'}]);
-    const collections = await db.listCollections().toArray();
+    let collections = await db.listCollections().toArray();
+    if (prepareTeachers && !collections.some(row=>row.name==='teachers')) {
+      assert.deepEqual(collections.filter(x=>x.type==='collection').map(x=>x.name).sort(),
+        Object.keys(models).filter(name=>name!=='teachers').sort());
+      await db.createCollection('teachers');
+      collections = await db.listCollections().toArray();
+    }
     assert.deepEqual(collections.filter(x=>x.type==='collection').map(x=>x.name).sort(),Object.keys(models).sort());
     const data = mongoose.mongo.BSON.EJSON.deserialize(build());
     assert.deepEqual(Object.keys(data).sort(), Object.keys(models).sort());
@@ -71,6 +77,7 @@ export async function change(db,data,session,action,expectedCount) {
   if (action==='seed' ? count>0 : count===0) return 0;
   let changed=0;
   for (const [name,docs] of Object.entries(data)) {
+    if (!docs.length) continue;
     const collection=db.collection(name);
     if(action==='seed') {
       changed+=(await collection.insertMany(docs,{session})).insertedCount;

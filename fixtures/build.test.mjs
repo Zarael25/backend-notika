@@ -12,7 +12,7 @@ function unique(data) {
     const seen = new Set();
     for (const row of data[collection]) {
       if (!Object.entries(partialFilterExpression).every(([k,v]) =>
-        v.$type ? typeof row[k] === v.$type : row[k] === v)) continue;
+        v.$type === "objectId" ? !!row[k]?.$oid : v.$type ? typeof row[k] === v.$type : row[k] === v)) continue;
       const value = JSON.stringify(Object.keys(key).map(k => row[k]));
       assert(!seen.has(value), collection);
       seen.add(value);
@@ -21,14 +21,14 @@ function unique(data) {
 }
 test('stable batch and complete references', () => {
   assert.deepEqual(build(),db);
-  assert.equal(Object.keys(db).length,23);
+  assert.equal(Object.keys(db).length,24);
   const ids = new Set(docs.map(x => x._id.$oid));
   assert.equal(ids.size,docs.length);
   for (const group of db.classes) for (const term of group.gradingTerms) {
     for (const cat of term.categories) ids.add(cat.categoryId.$oid);
   }
   for (const [,id] of JSON.stringify(db).matchAll(/"\$oid":"([^"]+)"/g)) assert(ids.has(id));
-  assert.equal(indexes.length,19);
+  assert.equal(indexes.length,22);
   unique(db);
 });
 test('duplicate cell, second current term and competing specialty fail', () => {

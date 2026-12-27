@@ -19,7 +19,7 @@ const example = {
     course: { id: id(6), level: 'secondary', grade: 3, section: 'A', shift: 'morning' },
     classes: [{
       classEnrollmentId: id(7), classId: id(8), specialtyBlockCode: 'TECH-3',
-      subject: { id: id(9), name: 'Sistemas Informáticos' },
+      subject: { id: id(9), name: 'Sistemas Informáticos', color: '#2563EB' },
       categories: [
         { id: id(10), code: 'practice', name: 'Prácticas', maxPoints: 40, averageVisible: false },
         { id: id(11), code: 'exam', name: 'Exámenes', maxPoints: 45, averageVisible: false },

@@ -2,7 +2,12 @@ import { ClientSession, Types } from 'mongoose';
 import { DatabaseService } from '../../database/database.service';
 
 type Id = string | Types.ObjectId;
+export type CourseState = { level: string; grade: number; section: string; shift: string; active: boolean };
+
 export interface Event {
+  academicYear?: number;
+  courseBefore?: CourseState;
+  courseAfter?: CourseState;
   institutionId?: Id;
   classId?: Id;
   actorUserId: Id;

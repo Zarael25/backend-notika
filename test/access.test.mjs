@@ -67,3 +67,17 @@ test('HTTP rejects missing credentials, forged roles and non-delegable permissio
     assert.equal(res.status,status);
   }
 });
+
+test('audit is reserved for web owners, including when a mobile role is inconsistent',async()=>{
+  const logs=[];
+  const db={models:{auditEvents:class {
+    constructor(event){this.entry=event;}
+    async save(){logs.push(this.entry);}
+  }}};
+  for (const [channel,systemRole] of [['mobile','owner'],['web','assistant'],['mobile',undefined]]) {
+    const auth={authenticate:async()=>({user:{_id:'actor',session:{channel}},scope:{systemRole}})};
+    await assert.rejects(new AccessService(db,auth).recent(''),{status:403});
+  }
+  assert.deepEqual(logs.map(e=>e.actorRole),['owner','assistant','student']);
+  assert.ok(logs.every(e=>e.action==='readAudit' && e.status==='denied'));
+});

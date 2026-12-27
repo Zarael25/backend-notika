@@ -107,3 +107,18 @@ test('HTTP requires a session and rejects attempts to select another student',as
     assert.equal((await fetch(url+suffix)).status,status);
   }
 });
+
+test('a student can attend technical and PE classes together with separate subject colors',async()=>{
+  const {data,context}=fixture();
+  const seat=data.classEnrollments[0];
+  const group=data.classes.find(row=>row._id.equals(seat.classId));
+  const otherId=new mongoose.Types.ObjectId(), subjectId=new mongoose.Types.ObjectId();
+  data.subjects.push({_id:subjectId,institutionId:group.institutionId,name:'Educación Física',color:'#059669',active:true});
+  data.classes.push({...group,_id:otherId,subjectId,specialtyBlockCode:'PE'});
+  data.classEnrollments.push({...seat,_id:new mongoose.Types.ObjectId(),classId:otherId,specialtyBlockCode:'PE'});
+  const classes=(await context()).enrollments[0].classes;
+  assert.equal(classes.length,2);
+  assert.equal(classes.find(c=>c.specialtyBlockCode==='PE').subject.color,'#059669');
+  assert.equal(classes.find(c=>c.specialtyBlockCode===seat.specialtyBlockCode).subject.color,'#7C3AED');
+  assert.doesNotMatch(JSON.stringify(classes),/teacherId|teacherMembershipId|userId/);
+});

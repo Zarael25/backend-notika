@@ -14,6 +14,7 @@ const cases = [
 
 export function build() {
   const db = load('base.json');
+  db.teachers = []; // Historical fixtures use teacherMembershipId.
   let next = 1000;
   const id = () => ({ $oid: (next++).toString(16).padStart(24, '0') });
   const add = (key, fields, template = 0) => {

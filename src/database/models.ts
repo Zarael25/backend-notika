@@ -3,6 +3,7 @@ import { institutionSchema } from '../modules/institutions/schemas/institution.s
 import { userSchema } from '../modules/users/schemas/user.schema';
 import { membershipSchema } from '../modules/users/schemas/membership.schema';
 import { courseSchema } from '../modules/courses/schemas/course.schema';
+import { teacherSchema } from '../modules/teachers/schemas/teacher.schema';
 import { subjectSchema } from '../modules/subjects/schemas/subject.schema';
 import { periodSchema } from '../modules/periods/schemas/period.schema';
 import { classSchema } from '../modules/classes/schemas/class.schema';
@@ -29,6 +30,7 @@ const schemas = [
   membershipSchema,
   courseSchema,
   subjectSchema,
+  teacherSchema,
   periodSchema,
   classSchema,
   enrollmentSchema,

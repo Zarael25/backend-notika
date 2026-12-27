@@ -2,6 +2,8 @@ import { Schema, SchemaDefinition } from 'mongoose';
 
 export const text = {type:String, required:true, trim:true};
 export const optionalText = {type:String, trim:true, minlength:1};
+export const blockCode = { ...text, uppercase: true, maxlength: 64 };
+export const optionalBlock = { ...blockCode, required: false, minlength: 1 };
 export const flag = {type:Boolean, required:true};
 export const date = {type:Date, required:true};
 export const points = {type:Number, required:true, min:1, validate:Number.isFinite};
