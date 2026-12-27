@@ -20,8 +20,8 @@ test('23 models validate all 259 documents without losing fields',async()=>{
 });
 test('all unique keys and partial filters match the catalog',()=>{
   const expected=load('indexes.json').filter(x=>x.unique);
-  assert.equal(expected.length,17);
-  assert.equal(Object.values(models).flatMap(m=>m.schema.indexes()).length,17);
+  assert.equal(expected.length,18);
+  assert.equal(Object.values(models).flatMap(m=>m.schema.indexes()).length,18);
   for(const spec of expected){
     const pair=models[spec.collection].schema.indexes().find(([key])=>JSON.stringify(key)===JSON.stringify(spec.key));
     assert.equal(pair[1].unique,true);

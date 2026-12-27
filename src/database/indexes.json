@@ -2,6 +2,16 @@
   {
     "collection": "users",
     "key": {
+      "systemRole": 1
+    },
+    "unique": true,
+    "partialFilterExpression": {
+      "systemRole": "owner"
+    }
+  },
+  {
+    "collection": "users",
+    "key": {
       "studentCode": 1
     },
     "unique": true,

@@ -28,7 +28,7 @@ test('stable batch and complete references', () => {
     for (const cat of term.categories) ids.add(cat.categoryId.$oid);
   }
   for (const [,id] of JSON.stringify(db).matchAll(/"\$oid":"([^"]+)"/g)) assert(ids.has(id));
-  assert.equal(indexes.length,17);
+  assert.equal(indexes.length,18);
   unique(db);
 });
 test('duplicate cell, second current term and competing specialty fail', () => {
@@ -171,4 +171,12 @@ test('notification belongs to its recipient and explicitly authorized grade vers
       assert(event.createdAt.$date <= batch.authorizedAt.$date && batch.authorizedAt.$date <= notice.deliveredAt.$date);
     }
   }
+});
+
+test('owner uniqueness applies even when inactive and allows multiple assistants', () => {
+  const copy = structuredClone(db);
+  copy.users.push({username:'another-assistant',systemRole:'assistant'});
+  unique(copy);
+  copy.users.push({username:'another-owner',systemRole:'owner',active:false});
+  assert.throws(() => unique(copy), {message:'users'});
 });

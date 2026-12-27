@@ -76,3 +76,25 @@ Ejecutar pnpm test para las pruebas locales y pnpm test:access:dev para probar l
 En Postman usa No Auth para web y X-Notika-Client con valor web en cada escritura. El origen local aceptado usa 127.0.0.1 en los puertos 3000 y 4000. Swagger incluye la cabecera. En navegador usar credentials: include. La cookie solo omite Secure en desarrollo local.
 
 El acceso móvil dura 15 minutos. POST /api/v1/auth/mobile/refresh recibe refreshToken y sustituye ambos tokens sin ampliar los 30 días. Nunca enviar el token de renovación en Authorization. El cierre de sesión revoca ambos tokens.
+
+## M04.10 · Revisión integral
+
+Con el lote ficticio instalado en `notika_dev`, ejecutar `pnpm test:review:dev`. Compila, ejecuta las pruebas locales y después comprueba autenticación, delegación, calificaciones y el recorrido HTTP en transacciones revertidas de Atlas. Para repetir solo el último ensayo usar `pnpm test:http:dev`. No se necesita reiniciar, limpiar ni volver a sembrar la base. Ejecutar los ensayos de desarrollo en serie y sin editar las mismas cuentas durante la prueba.
+
+El ensayo HTTP inicia NestJS en un puerto local temporal, comprueba las tres identidades, renueva el acceso móvil, consulta el contexto y las notas propias, deniega una matrícula ajena y cierra las sesiones. Verifica la restauración de las cuentas y la clase. No usa credenciales de Classroom ni envía avisos.
+
+Para probar manualmente `GET /api/v1/grades`, obtener `classEnrollmentId` de `GET /api/v1/academic/context` con la misma sesión estudiantil. El parámetro `periodId` es opcional. Consultar [Swagger](http://127.0.0.1:4000/api/docs) con la API local activa.
+
+## Retirar la demostración antes del alta
+
+Detener las escrituras y conservar un respaldo si se necesitan los datos. Desde backend-notika, revisar `pnpm db:clear-demo --preview`. Para retirar el lote modificado y los eventos de sus cuentas, ejecutar `pnpm db:clear-demo`. Confirmar con la frase y el total que muestre la terminal. Enter cancela. El comando conserva colecciones e índices, exige el destino de desarrollo y bloquea datos ajenos o cambios en la vista previa. No borra el archivo local de credenciales de prueba.
+
+Al verificar cero documentos, ejecutar `pnpm admin:create` sin sembrar datos. Conservar las credenciales propias de forma privada. Las pruebas que requieren el lote de demostración deberán ejecutarse en un entorno separado.
+
+## M04.11 · Primer administrador
+
+En una terminal local de `backend-notika`, ejecutar `pnpm admin:create` con el entorno autorizado de `notika_dev`. Se puede usar sin arrancar la API. Introducir nombres, apellido paterno, apellido materno, carnet de identidad (CI), celular, correo, usuario y dos veces la contraseña de 15 a 128 caracteres. El CI es obligatorio y único entre las cuentas. Se guarda como texto en identityNumber y admite complemento separado por guion. El acceso web sigue usando usuario y contraseña. El apellido materno, el celular y el correo son opcionales. El nombre visible se forma con los nombres y apellidos. El celular admite de 7 a 15 dígitos y un signo + inicial opcional. Los datos de contacto no se incluyen en la respuesta de sesión. La contraseña no se muestra mientras se escribe. Ctrl+C cancela la captura.
+
+El script comprueba si existe un propietario, incluso inactivo, y se detiene si lo encuentra. Valida la confirmación y el usuario disponible. Antes de insertar crea los índices de usuarios que falten, incluido el índice único parcial de propietario. Guarda el hash con el mismo mecanismo de la API. El propietario nace activo con tema del sistema y sin membresías ni institución. Iniciar sesión en el panel con el usuario elegido.
+
+El comando no limpia registros ni crea asistentes. Para comenzar con datos propios, conservar las colecciones e índices y omitir db:seed y auth:demo. Los ensayos de integración que requieren el lote ficticio deben mantenerse separados de los datos propios. El comando se limita al entorno de desarrollo actual.

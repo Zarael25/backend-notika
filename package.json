@@ -7,11 +7,15 @@
     "dev": "nest start --watch",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/main.js",
-    "test": "pnpm build && node --test --test-isolation=none fixtures/build.test.mjs scripts/check-dev.test.mjs test/health.test.mjs test/models.test.mjs test/dev-data.test.mjs test/auth.test.mjs test/access.test.mjs test/academic.test.mjs test/grades.test.mjs",
+    "test": "pnpm build && node --test --test-isolation=none fixtures/build.test.mjs scripts/check-dev.test.mjs test/health.test.mjs test/models.test.mjs test/dev-data.test.mjs test/auth.test.mjs test/access.test.mjs test/academic.test.mjs test/grades.test.mjs test/admin-create.test.mjs test/clear-demo.test.mjs",
     "db:seed": "pnpm build && node scripts/dev-data.mjs seed",
+    "db:clear-demo": "pnpm build && node scripts/clear-demo.mjs",
     "db:reset": "pnpm build && node scripts/dev-data.mjs reset",
+    "admin:create": "pnpm build && node scripts/admin-create.mjs",
     "auth:demo": "pnpm build && node scripts/activate-demo.mjs",
     "test:auth:dev": "pnpm build && node scripts/test-auth-dev.mjs",
+    "test:http:dev": "pnpm build && node scripts/test-http-dev.mjs",
+    "test:review:dev": "pnpm test && node scripts/test-auth-dev.mjs && node scripts/test-access-dev.mjs && node scripts/test-grades-dev.mjs && node scripts/test-http-dev.mjs",
     "test:grades:dev": "pnpm build && node scripts/test-grades-dev.mjs",
     "test:access:dev": "pnpm build && node scripts/test-access-dev.mjs"
   },
@@ -27,6 +31,7 @@
     "rxjs": "^7.8.2"
   },
   "devDependencies": {
+    "@inquirer/prompts": "7.10.1",
     "@nestjs/cli": "^11.0.24",
     "@types/node": "^24.19.5",
     "typescript": "~5.9.3"

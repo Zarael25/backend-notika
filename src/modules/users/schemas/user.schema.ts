@@ -1,9 +1,20 @@
+import { isEmail } from 'class-validator';
 import { defineSchema } from '../../../database/define-schema';
 import { text, optionalText, flag, choice, embedded, date, ref } from '../../../database/fields';
 
 const systemRole = { type: String, enum: ['owner', 'assistant'] };
 
-export const userSchema = defineSchema('users', {profile:{displayName:text},preferences:{theme:choice('system','light','dark')},active:flag,
+export const mobilePattern = /^\+?[0-9]{7,15}$/;
+const profile = {
+  displayName: text,
+  firstName: optionalText,
+  paternalSurname: optionalText,
+  maternalSurname: optionalText,
+  mobilePhone: { ...optionalText, match: mobilePattern, select: false },
+  email: { ...optionalText, validate: (value: string) => isEmail(value), select: false },
+};
+
+export const userSchema = defineSchema('users', {profile,preferences:{theme:choice('system','light','dark')},active:flag,
     systemRole, username:optionalText, studentCode:{...optionalText,immutable:true,match:/^EST-\d+$/},
     identityNumber:optionalText,classroomUserId:optionalText,passwordHash:{type:String,select:false},
     session:{select:false,type:embedded({
