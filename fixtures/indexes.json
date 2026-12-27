@@ -1,5 +1,11 @@
 [
   {
+    "collection": "institutions",
+    "key": { "sie": 1 },
+    "unique": true,
+    "partialFilterExpression": { "sie": { "$type": "string" } }
+  },
+  {
     "collection": "users",
     "key": {
       "systemRole": 1

@@ -98,3 +98,11 @@ En una terminal local de `backend-notika`, ejecutar `pnpm admin:create` con el e
 El script comprueba si existe un propietario, incluso inactivo, y se detiene si lo encuentra. Valida la confirmación y el usuario disponible. Antes de insertar crea los índices de usuarios que falten, incluido el índice único parcial de propietario. Guarda el hash con el mismo mecanismo de la API. El propietario nace activo con tema del sistema y sin membresías ni institución. Iniciar sesión en el panel con el usuario elegido.
 
 El comando no limpia registros ni crea asistentes. Para comenzar con datos propios, conservar las colecciones e índices y omitir db:seed y auth:demo. Los ensayos de integración que requieren el lote ficticio deben mantenerse separados de los datos propios. El comando se limita al entorno de desarrollo actual.
+
+## M05.01 · Instituciones
+
+POST y GET en `/api/v1/institutions`, GET y PUT en `/api/v1/institutions/{id}`. Ver Swagger para los campos y las revisiones. La primera escritura prepara el índice único parcial de SIE. La prueba `pnpm test:institutions:dev` usa una identidad simulada, crea el índice si falta y revierte las fichas y eventos de prueba sin necesitar las cuentas de demostración.
+
+## M05.02.2 · Gestiones
+
+Consultar en Swagger las rutas years y current-period por institución. Ejecutar `pnpm test:periods:dev` para comprobar el calendario con identidad simulada y dos instituciones temporales. Prepara los índices de periods y revierte la transacción de prueba. No requiere cargar el lote de demostración.

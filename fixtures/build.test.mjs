@@ -28,7 +28,7 @@ test('stable batch and complete references', () => {
     for (const cat of term.categories) ids.add(cat.categoryId.$oid);
   }
   for (const [,id] of JSON.stringify(db).matchAll(/"\$oid":"([^"]+)"/g)) assert(ids.has(id));
-  assert.equal(indexes.length,18);
+  assert.equal(indexes.length,19);
   unique(db);
 });
 test('duplicate cell, second current term and competing specialty fail', () => {

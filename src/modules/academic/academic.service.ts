@@ -28,6 +28,7 @@ export class AcademicService {
     if (!institution) throw new ForbiddenException();
     const institutionId = institution._id;
     const academicYear = institution.settings.activeAcademicYear;
+    if (!academicYear) throw new ConflictException();
     const year = { institutionId, academicYear };
     const now = new Date();
     const [periods, enrollments, seats] = await Promise.all([
