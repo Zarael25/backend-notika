@@ -13,7 +13,10 @@ function fixture() {
   const member=data.memberships[1];
   const logs=[];
   const db={models:{
-    institutions:{exists:async()=>data.institutions[0].active},
+    institutions:{exists:async q=>data.institutions[0].active && (!q['settings.activeAcademicYear'] ||
+      q['settings.activeAcademicYear']===data.institutions[0].settings.activeAcademicYear)},
+    subjects:{exists:async()=>data.subjects[0].active!==false},
+    courses:{exists:async()=>data.courses[0].active!==false},
     classes:{findById:async()=>group},
     memberships:{findOne:async q=>member.active && member.institutionId.equals(q.institutionId) ? member:null},
     auditEvents:class {constructor(record){this.entry=record} async save(){logs.push(this.entry)}},
@@ -40,6 +43,9 @@ test('grant changes and institution boundaries are checked on every request',asy
     f=>f.member.active=false,
     f=>f.member.institutionId=new mongoose.Types.ObjectId(),
     f=>f.data.institutions[0].active=false,
+    f=>f.data.institutions[0].settings.activeAcademicYear++,
+    f=>f.data.subjects[0].active=false,
+    f=>f.data.courses[0].active=false,
   ]){
     const f=fixture();
     await f.check('compareGrades');

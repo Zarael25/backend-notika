@@ -9,6 +9,7 @@ export const subjectSchema = defineSchema('subjects', {
   revision: { ...integer, required: false },
   // Existing records without a color use the fallback in the read model.
   color: { type: String, trim: true, uppercase: true, validate: (color: string) => /^#[0-9A-F]{6}$/.test(color) },
+  assignmentRevision: { ...integer, required: false },
   specialtyBlockCode: optionalBlock,
   active: { ...flag, default: true },
 });

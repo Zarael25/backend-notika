@@ -67,7 +67,7 @@ export class AuthService {
       const refreshToken = mobile ? 'r.' + issue(user.id) : undefined;
       const refreshExpiresAt = mobile ? new Date(Date.now() + renewalLimit) : undefined;
       const result = await this.models.users.updateOne(
-        { _id: user._id, active: true, passwordHash: user.passwordHash, systemRole: systemRole ?? { $exists: false } },
+        { _id: user._id, [field]:value, active: true, passwordHash: user.passwordHash, systemRole: systemRole ?? { $exists: false } },
         { $set: { session: { tokenHash: digest(token), channel, systemRole, membershipId, expiresAt,
           transport: mobile ? "bearer" : "cookie", refreshHash: refreshToken && digest(refreshToken), refreshExpiresAt } } },
         { runValidators: true });
@@ -155,8 +155,9 @@ export class AuthService {
           student.roles.length !== 1 || student.roles[0] !== 'student') throw new NotFoundException();
       const passwordHash = await hashPassword(password);
       await this.db.transaction(async session => {
-        const result = await this.models.users.updateOne({ _id: target._id, active: true, studentCode, systemRole: { $exists: false } },
-          { $set: { passwordHash }, $unset: { session: 1 } }, { runValidators: true, session });
+        const result = await this.models.users.updateOne({ _id: target._id, active: true, studentCode, systemRole: { $exists: false },
+          studentRevision:target.studentRevision ?? {$exists:false} },
+          { $set: { passwordHash, studentRevision:(target.studentRevision ?? 1)+1 }, $unset: { session: 1 } }, { runValidators: true, session });
         if (!result.matchedCount) throw new NotFoundException();
         await record(this.db,{actorUserId:user._id,actorRole:'owner',action:'setStudentPassword',
           institutionId:student.institutionId,target:{collection:'users',documentId:target._id},status:'success'},session);

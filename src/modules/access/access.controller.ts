@@ -39,7 +39,7 @@ export class AccessController {
 
   @Get('audit') @Header('Cache-Control','no-store')
   @ApiOperation({summary:'Consultar las 50 acciones web más recientes como propietario',
-    description:'Los cambios de cursos incluyen gestión, estado anterior cuando existe y estado confirmado. Los intentos denegados no incluyen datos del curso.'})
+    description:'Incluye cambios de cursos, profesores, materias, grupos y clases con estado anterior y confirmado cuando corresponda. Las consultas de listas registran clase y curso sin datos de estudiantes. Los rechazos no incluyen fichas.'})
   recent(@Credential() token:string) {
     return this.access.recent(token);
   }

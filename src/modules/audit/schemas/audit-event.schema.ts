@@ -9,9 +9,21 @@ const courseState = new Schema({
   shift: choice(...shifts), active: flag,
 }, {_id:false,versionKey:false,strict:'throw'});
 
+const embeddedOptions = {_id:false,versionKey:false,strict:'throw'} as const;
+const term = new Schema({practice:integer,exam:integer},embeddedOptions);
+const block = new Schema({code:text,name:text,subjectIds:{type:[id],default:undefined}},embeddedOptions);
+const academicState = new Schema({
+  revision:{...integer,min:0}, name:optionalText, color:optionalText, active:Boolean,
+  subjectId:ref('subjects',false), teacherId:ref('teachers',false),
+  courseIds:{type:[id],default:undefined}, terms:{type:[term],default:undefined},
+  blocks:{type:[block],default:undefined},
+},embeddedOptions);
+
 export const auditEventSchema = defineSchema('auditEvents', {
   institutionId: ref('institutions', false),
   academicYear: { ...integer, required:false, min:1000, max:9999 },
+  academicBefore: academicState,
+  academicAfter: academicState,
   courseBefore: courseState,
   courseAfter: courseState,
   classId: ref('classes', false),

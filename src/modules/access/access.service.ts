@@ -42,6 +42,10 @@ export class AccessService {
     if (user.session.channel !== 'web' || seatId) return false;
     if (scope.systemRole === 'owner') return true;
     if (scope.systemRole !== 'assistant' || !delegated.some(p => p === action)) return false;
+    const annual={institutionId:group.institutionId,academicYear:group.academicYear};
+    if (!await m.institutions.exists({_id:group.institutionId,active:true,'settings.activeAcademicYear':group.academicYear}) ||
+        !await m.subjects.exists({_id:group.subjectId,institutionId:group.institutionId,active:true}) ||
+        !await m.courses.exists({...annual,_id:{$in:group.courseIds},active:true})) return false;
     const member = await m.memberships.findOne({
       userId: user._id, institutionId: group.institutionId, roles: 'assistant', active: true,
     });
@@ -56,7 +60,7 @@ export class AccessService {
     const allowed = await this.allows(actor, group, action, seatId);
     const event: Event = {
       actorUserId: actor.user._id, actorRole: actor.scope.systemRole ?? 'student',
-      institutionId: group?.institutionId, classId,
+      institutionId: group?.institutionId, academicYear:group?.academicYear, classId,
       action: 'access.' + action,
       target: seatId ? { collection: 'classEnrollments', documentId: seatId }
         : { collection: 'classes', documentId: classId },
@@ -97,7 +101,7 @@ export class AccessService {
       throw new ForbiddenException();
     }
     return this.db.models.auditEvents.find({actorRole:{$in:['owner','assistant']}})
-      .select('actorUserId actorRole action status target createdAt classId institutionId permissions academicYear courseBefore courseAfter')
+      .select('actorUserId actorRole action status target createdAt classId institutionId permissions academicYear courseBefore courseAfter academicBefore academicAfter')
       .sort({createdAt:-1,_id:-1}).limit(50).lean();
   }
 }

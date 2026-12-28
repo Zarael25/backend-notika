@@ -1,10 +1,17 @@
+import { HttpException } from '@nestjs/common';
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 
-function derive(password: string, salt: string) {
-  return new Promise<Buffer>((resolve, reject) => {
-    scrypt(password, salt, 32, { N: 131072, r: 8, p: 1, maxmem: 192 * 1024 ** 2 },
-      (error, value) => error ? reject(error) : resolve(value));
-  });
+// Each derivation uses about 128 MiB, including administrative account creation.
+let pending=0;
+async function derive(password: string, salt: string) {
+  if (pending>=2) throw new HttpException('Too many requests',429);
+  pending++;
+  try {
+    return await new Promise<Buffer>((resolve, reject) => {
+      scrypt(password, salt, 32, { N: 131072, r: 8, p: 1, maxmem: 192 * 1024 ** 2 },
+        (error, value) => error ? reject(error) : resolve(value));
+    });
+  } finally { pending--; }
 }
 
 export async function hashPassword(password: string) {

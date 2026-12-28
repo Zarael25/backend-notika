@@ -25,6 +25,9 @@ category.pre('validate', function() {
 
 const term = embedded({periodId:ref('periods'),categories:list(category,'code',2)});
 
+// Match the parent during transaction rollback. Strict subdocuments have no __v field.
+for (const schema of [grant,category,term]) schema.set('versionKey',false);
+
 export const classSchema = defineSchema('classes', {...annual,subjectId:ref('subjects'),courseIds:list(ref('courses')),
     teacherId:ref('teachers',false), teacherMembershipId:ref('memberships',false),
     specialtyBlockCode:optionalBlock,classroomCourseId:optionalText,grants:list(grant,'membershipId',0),

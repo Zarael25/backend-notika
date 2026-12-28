@@ -11,6 +11,7 @@ export const institutionSchema = defineSchema('institutions', {
   logo: { ...optionalText, maxlength: 90000 },
   revision: { ...integer, required: false },
   active: flag,
+  blocksRevision: { ...integer, required: false },
   exclusiveBlocks: {
     ...list(embedded({code: blockCode, name: text}), 'code', 0),
     required: false,

@@ -4,7 +4,21 @@ import { DatabaseService } from '../../database/database.service';
 type Id = string | Types.ObjectId;
 export type CourseState = { level: string; grade: number; section: string; shift: string; active: boolean };
 
+export type AcademicState = {
+  revision:number;
+  name?:string;
+  color?:string;
+  active?:boolean;
+  subjectId?:Id;
+  teacherId?:Id;
+  courseIds?:Id[];
+  terms?:{practice:number;exam:number}[];
+  blocks?:{code:string;name:string;subjectIds:Id[]}[];
+};
+
 export interface Event {
+  academicBefore?:AcademicState;
+  academicAfter?:AcademicState;
   academicYear?: number;
   courseBefore?: CourseState;
   courseAfter?: CourseState;

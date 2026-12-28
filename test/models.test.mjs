@@ -3,12 +3,41 @@ import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import { registerModels } from '../dist/database/models.js';
 import { build, load } from '../fixtures/build.mjs';
+import { prepareNewStudent } from '../dist/modules/users/student-record.js';
 
 const db = mongoose.createConnection();
 after(()=>db.destroy());
 const models = registerModels(db);
 const rows = build();
 const decode = obj => mongoose.mongo.BSON.EJSON.deserialize(obj);
+const studentInput={identityNumber:'00123-X',displayName:' Luna Ana María '};
+test('new student keeps the combined name, identity and ignores imported list numbers',async()=>{
+  const {account}=prepareNewStudent({...studentInput,hasSingleSurname:' True ',active:'FALSE',listNumber:'07'});
+  assert.deepEqual(account,{identityNumber:'00123-X',active:false,
+    profile:{displayName:'Luna Ana María',hasSingleSurname:true}});
+  assert.deepEqual(prepareNewStudent({...studentInput,hasSingleSurname:true,active:false}),{account});
+  const user=new models.users({...decode(rows.users.find(u=>u.studentCode)),...account});
+  await user.validate();
+  assert.equal(user.profile.hasSingleSurname,true);
+});
+test('empty marks, text and native booleans use the same new account rules',()=>{
+  for(const value of [undefined,null,' ','']){
+    const {account}=prepareNewStudent({...studentInput,identityNumber:123,active:value,hasSingleSurname:value});
+    assert.equal(account.active,true);
+    assert.equal(account.profile.hasSingleSurname,false);
+    assert.equal(account.identityNumber,'123');
+  }
+  const {account}=prepareNewStudent({...studentInput,active:false,hasSingleSurname:true});
+  assert.equal(account.active,false);
+  assert.equal(account.profile.hasSingleSurname,true);
+});
+test('invalid student cells report the field without the input value',()=>{
+  for(const [field,value] of [['identityNumber',1.5],['identityNumber',''],['displayName',' '],
+    ['hasSingleSurname','maybe'],['active',0],
+    ['email','bad'],['mobilePhone','12']]){
+    assert.throws(()=>prepareNewStudent({...studentInput,[field]:value}),{message:field});
+  }
+});
 test('24 models validate all 259 documents without losing fields',async()=>{
   assert.deepEqual(Object.keys(models).sort(),Object.keys(rows).sort());
   assert.equal(Object.values(rows).flat().length,259);

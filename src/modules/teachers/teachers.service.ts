@@ -59,12 +59,15 @@ export class TeachersService {
         : new teachers({ institutionId, revision: 1 });
       if (!teacher) throw new NotFoundException();
       if ('revision' in input && input.revision !== (teacher.revision ?? 1)) throw new ConflictException();
+      const snapshot=()=>({name:teacher.displayName,active:teacher.active,revision:teacher.revision ?? 1});
+      const academicBefore=teacher.isNew?undefined:snapshot();
       if ('active' in input) teacher.active = input.active;
       else teacher.displayName = input.displayName;
       if (!teacher.isNew && !teacher.isModified()) return view(teacher);
       if (!teacher.isNew) teacher.revision = (teacher.revision ?? 1) + 1;
       await teacher.save({ session });
       await record(this.db, { institutionId, actorUserId, actorRole: 'owner', action,
+        academicBefore, academicAfter:snapshot(),
         target: { collection: 'teachers', documentId: teacher._id }, status: 'success' }, session);
       return view(teacher);
     });

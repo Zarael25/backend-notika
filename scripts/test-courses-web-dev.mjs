@@ -7,6 +7,10 @@ import {fileURLToPath} from 'node:url';
 import mongoose from 'mongoose';
 import {withDev} from './dev-data.mjs';
 import {createApp} from '../dist/main.js';
+import {ClassesService} from '../dist/modules/classes/classes.service.js';
+import {blockDirectory} from '../../frontend-web-notika/src/modules/subjects/blocks.ts';
+import {loadRoster} from '../../frontend-web-notika/src/modules/subjects/roster.ts';
+import {createClass,listClasses,classesForSubject,classesForTeacher,classesForCourse} from '../../frontend-web-notika/src/modules/subjects/classes.ts';
 import {SubjectsService} from '../dist/modules/subjects/subjects.service.js';
 import {listSubjects,saveSubject,toggleSubject,SubjectConflict} from '../../frontend-web-notika/src/modules/subjects/api.ts';
 import {TeachersService} from '../dist/modules/teachers/teachers.service.js';
@@ -32,6 +36,9 @@ await withDev(async connection=>{
     assert.equal(credential,'Cookie '+token);
     return {user:{_id:actor,session:{channel:'web'}},scope:{systemRole:'owner'}};
   }};
+  const classes=nest.get(ClassesService);
+  classes.db=db;
+  classes.auth=courses.auth;
   const teachers=nest.get(TeachersService);
   teachers.db=db;
   teachers.auth=courses.auth;
@@ -39,7 +46,7 @@ await withDev(async connection=>{
   subjects.db=db;
   subjects.auth=courses.auth;
   nest.use((req,res,next)=>{
-    const allowed=[school,other].some(key=>['/years/','/teachers','/subjects'].some(path=>req.path.startsWith('/api/v1/institutions/'+key+path)));
+    const allowed=[school,other].some(key=>['/years/','/teachers','/subjects','/exclusive-blocks'].some(path=>req.path.startsWith('/api/v1/institutions/'+key+path)));
     if (!allowed || req.headers.cookie!=='notika_web='+token) return res.sendStatus(403);
     next();
   });
@@ -98,6 +105,9 @@ await withDev(async connection=>{
         .sort({_id:1}).session(session).lean();
       assert.deepEqual(teacherEvents.map(row=>row.action),['teacher.create','teacher.create','teacher.update',
         'teacher.deactivate','teacher.reactivate']);
+      assert.equal(teacherEvents[2].academicBefore.name,teacher.displayName);
+      assert.equal(teacherEvents[2].academicAfter.name,renamed.displayName);
+      assert.equal(teacherEvents[3].academicAfter.active,false);
       assert.deepEqual(await listSubjects(id),[]);
       const subject=await saveSubject(id,' Diseño   Gráfico ','#ab35cd');
       assert.equal(subject.name,'Diseño Gráfico');
@@ -149,6 +159,70 @@ await withDev(async connection=>{
       }
       assert.equal((await list()).find(row=>row.id===second.id).shift,'Tarde');
       assert.equal(await m.auditEvents.countDocuments({institutionId:school,actorUserId:actor,'target.collection':'courses'}).session(session),6);
+      const directory=await blockDirectory(id);
+      assert.deepEqual(directory.blocks,[]);
+      const block={name:'Técnica',code:'TEC',subjectIds:[subject.id]};
+      const write=(revision,blocks)=>blockDirectory(id,{revision,blocks});
+      await assert.rejects(write(0,[{...block,subjectIds:[otherSubject.id]}]),/catálogo/);
+      await assert.rejects(write(0,[block,{...block,code:'B',name:'Otro'}]),/repetidas/);
+      const assigned=await write(0,[block]);
+      assert.deepEqual(assigned.blocks,[block]);
+      assert.equal((await write(1,[block])).revision,1);
+      assert.deepEqual((await blockDirectory(String(other))).blocks,[]);
+      await assert.rejects(write(0,[]),/catálogo/);
+      const input={teacherId:teacher.id,subjectId:subject.id,courseIds:[first.id,second.id],
+        terms:[40,41,42].map(practice=>({practice,exam:45}))};
+      assert.deepEqual(await listClasses(id,'2026'),[]);
+      await assert.rejects(createClass(id,'2026',{...input,terms:[]}),/máximos/);
+      await assert.rejects(createClass(id,'2026',{...input,subjectId:otherSubject.id}),/operación/);
+      const group=await createClass(id,'2026',input);
+      assert.deepEqual(await listClasses(id,'2026'),[group]);
+      assert.deepEqual(await classesForSubject(id,'2026',subject.id),[{...group,teacherName:restored.displayName}]);
+      const emptyRoster=await loadRoster(id,2026,group.id,second.id);
+      assert.deepEqual(emptyRoster.students,[]);
+      assert.equal(emptyRoster.enrolledOnly,false);
+      await assert.rejects(loadRoster(id,2026,group.id,third.id),/consultar/);
+      const shared={...group,teacherName:restored.displayName,subjectName:enabled.name,
+        subjectColor:enabled.color,subjectActive:true};
+      for (const course of [first,second])
+        assert.deepEqual(await classesForCourse(id,'2026',course.id),[shared]);
+      assert.deepEqual(await classesForCourse(id,'2026',third.id),[]);
+      await assert.rejects(classesForCourse(id,'2027',first.id),/consultar/);
+      await assert.rejects(classesForCourse(String(other),'2026',first.id),/consultar/);
+      assert.deepEqual(await classesForTeacher(id,'2026',teacher.id),[group]);
+      assert.deepEqual(await classesForTeacher(id,'2026',sameName.id),[]);
+      assert.deepEqual(await classesForTeacher(id,'2027',teacher.id),[]);
+      await assert.rejects(classesForTeacher(String(other),'2026',teacher.id),/consultar/);
+      assert.deepEqual(await classesForSubject(id,'2027',subject.id),[]);
+      await assert.rejects(classesForSubject(id,'2026',otherSubject.id),/consultar/);
+      assert.deepEqual(await listClasses(id,'2027'),[]);
+      const stored=await m.classes.findById(group.id).session(session);
+      assert.equal(stored.specialtyBlockCode,'TEC');
+      assert.deepEqual((await blockDirectory(id)).usedCodes,['TEC']);
+      await assert.rejects(write(1,[]),/catálogo/);
+      await write(1,[{...block,name:'Técnica general',subjectIds:[]},{name:'Temporal',code:'TMP',subjectIds:[]}]);
+      const directoryAfter=await write(2,[{...block,name:'Técnica general',subjectIds:[]}]);
+      assert.equal(directoryAfter.blocks.length,1);
+      assert.equal((await m.subjects.findById(subject.id).session(session)).specialtyBlockCode,undefined);
+      assert.equal((await m.classes.findById(group.id).session(session)).specialtyBlockCode,'TEC');
+      assert.equal(await m.auditEvents.countDocuments({institutionId:school,action:'blocks.update'}).session(session),3);
+      const history=await m.auditEvents.find({institutionId:school,action:{$in:['subject.update','blocks.update','class.create']}})
+        .sort({_id:1}).session(session).lean();
+      const change=history.find(e=>e.action==='subject.update');
+      assert.equal(change.academicBefore.color,subject.color);
+      assert.equal(change.academicAfter.color,editedSubject.color);
+      const created=history.find(e=>e.action==='class.create').academicAfter;
+      assert.deepEqual(created.courseIds.map(String),input.courseIds);
+      assert.deepEqual(created.terms,input.terms);
+      const blocks=history.filter(e=>e.action==='blocks.update');
+      assert.equal(blocks[0].academicAfter.blocks[0].code,'TEC');
+      assert.equal(blocks[1].academicBefore.blocks[0].name,block.name);
+      assert.equal(blocks[2].academicAfter.blocks.length,0);
+      assert.equal(stored.gradingTerms.length,3);
+      assert.ok(stored.gradingTerms.every(t=>t.categories.every(c=>c.averageVisible===false)));
+      assert.equal(await m.auditEvents.countDocuments({classId:group.id,action:'class.create'}).session(session),1);
+      await assert.rejects(createClass(id,'2026',{...input,courseIds:[second.id]}),/asignado/);
+      assert.equal((await listClasses(id,'2026')).length,1);
       await assert.rejects(saveCourse(id,'2026',fields),/curso ya existe/);
       throw rollback;
     }),error=>{if(error!==rollback) throw error;return true;});
@@ -163,11 +237,11 @@ await withDev(async connection=>{
       await assert.rejects(saveSubject(id,'DISEÑO GRAFICO','#F50505'),SubjectConflict);
       throw rollback;
     }),error=>{if(error!==rollback) throw error;return true;});
-    for (const name of ['institutions','teachers','subjects','courses','periods','auditEvents']) {
+    for (const name of ['institutions','teachers','subjects','courses','classes','periods','auditEvents']) {
       const field=name==='institutions'?'_id':'institutionId';
       assert.equal(await connection.models[name].countDocuments({[field]:{$in:[school,other]}}),0);
     }
-    console.log('PASS: subjects, teachers and courses / web client / Next / Nest / Atlas. Fixtures rolled back.');
+    console.log('PASS: exclusive blocks, classes, subjects, teachers and courses / web client / Next / Nest / Atlas. Fixtures rolled back.');
   } finally {
     globalThis.fetch=http;
     web.close();
@@ -175,6 +249,6 @@ await withDev(async connection=>{
     await nest.close();
   }
 }).catch(error=>{
-  console.error(error.name,error.code,error.status,error.stack?.split('\n').filter(line=>line.includes('test-courses-web')));
+  console.error(error.name==="StrictModeError"?error.path:undefined,error.name,error.code,error.status,error.stack?.split('\n').filter(line=>line.includes('test-courses-web')));
   process.exitCode=1;
 });

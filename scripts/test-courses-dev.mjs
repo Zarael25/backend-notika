@@ -84,14 +84,18 @@ await withDev(async (connection, data) => {
     await assert.rejects(service.read('assistant',path),{status:404});
     const member=await new m.memberships({institutionId,userId:assistantId,roles:['assistant'],active:true}).save({session});
     const sample=data.classes[0];
+    const [subject]=await m.subjects.insertMany([{institutionId,name:'Materia de prueba',active:true}],{session,ordered:true});
     await m.classes.insertMany([{institutionId,academicYear:2026,courseIds:[a.id],revision:1,
-      subjectId:new mongoose.Types.ObjectId(),teacherMembershipId:new mongoose.Types.ObjectId(),
+      subjectId:subject._id,teacherMembershipId:new mongoose.Types.ObjectId(),
       grants:[{membershipId:member._id,permissions:['compareGrades'],grantedByUserId:userId,grantedAt:new Date()}],
       gradingTerms:sample.gradingTerms.map((term,i)=>({...term,periodId:periods[i]._id})),
     }],{session,ordered:true});
     assert.deepEqual(await service.read('assistant',path),[]);
     await service.save('owner',target,{active:true});
     assert.deepEqual((await service.read('assistant',path)).map(row=>row.id),[a.id]);
+    await m.subjects.updateOne({_id:subject._id},{$set:{active:false}},{session});
+    assert.deepEqual(await service.read('assistant',path),[]);
+    await m.subjects.updateOne({_id:subject._id},{$set:{active:true}},{session});
     await assert.rejects(service.read('assistant',{...path,courseId:b.id}),{status:404});
     await assert.rejects(service.save('assistant',target,{active:false}),{status:403});
     assert.equal((await service.read('assistant',target))[0].active,true);

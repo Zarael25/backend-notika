@@ -21,6 +21,9 @@ test('HTTP rejects invalid login fields and absent bearer tokens',async t=>{
   const url=await app.getUrl()+'/api/v1/auth/';
   const password=randomBytes(20).toString('hex');
   for(const [path,method,body,status] of [
+    ['web/login','POST',{username:'user',password:'short'},400],
+    ['students/EST-000101/password','PUT',{password:'short'},400],
+    ['mobile/login','POST',{identityNumber:'0012',password:''},400],
     ['web/login','POST',{identityNumber:'DEMO-A',password},400],
     ['mobile/login','POST',{identityNumber:'DEMO-A',password,role:'admin'},400],
     ['me','GET',undefined,401],
@@ -31,6 +34,18 @@ test('HTTP rejects invalid login fields and absent bearer tokens',async t=>{
     assert.equal(res.status,status);
     assert(!(await res.text()).includes(password));
   }
+});
+
+test('mobile login accepts a short initial credential and sends it unchanged for hash verification',async t=>{
+  const app=await createApp();
+  t.after(()=>app.close());
+  await app.listen(0,'127.0.0.1');
+  const login=t.mock.method(app.get(AuthService),'login',async()=>({channel:'mobile'}));
+  const response=await fetch(await app.getUrl()+'/api/v1/auth/mobile/login',{
+    method:'POST',headers:{'content-type':'application/json'},
+    body:JSON.stringify({identityNumber:'0012-X',password:'0012-X'})});
+  assert.equal(response.status,200);
+  assert.deepEqual(login.mock.calls[0].arguments,['mobile','0012-X','0012-X']);
 });
 
 test('sessions reject disabled membership, expired and replaced tokens',async()=>{

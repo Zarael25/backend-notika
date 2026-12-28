@@ -46,9 +46,12 @@ export class CoursesService {
     if (!member) throw new NotFoundException();
     const classes=await m.classes.find({institutionId,academicYear,grants:{$elemMatch:{
       membershipId:member._id,permissions:{$in:[...delegated]},
-    }}}).select('courseIds').lean().session(session);
+    }}}).select('courseIds subjectId').lean().session(session);
     if (!classes.length) throw new NotFoundException();
-    return classes.flatMap(item=>item.courseIds);
+    const subjects=await m.subjects.distinct('_id',{institutionId,active:true,
+      _id:{$in:classes.map(item=>item.subjectId)}}).session(session);
+    const active=new Set(subjects.map(String));
+    return classes.filter(item=>active.has(String(item.subjectId))).flatMap(item=>item.courseIds);
   }
 
   async read(header:string,target:Target) {

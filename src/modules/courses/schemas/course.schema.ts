@@ -11,6 +11,7 @@ export const courseSchema = defineSchema('courses', {
   grade: { ...integer, max: 6 },
   section: { ...text, uppercase: true, maxlength: 4 },
   shift: choice(...shifts),
+  assignmentRevision: { ...integer, required: false },
   active: { ...flag, default: true },
 }, (course, requireRule) => {
   requireRule(course.level !== 'initial' || course.grade <= 2, 'grade');

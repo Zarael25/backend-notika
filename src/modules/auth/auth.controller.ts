@@ -5,16 +5,17 @@ import { ApiBearerAuth, ApiCookieAuth, ApiHeader, ApiOperation, ApiProperty, Api
 import { IsString, Length, Matches } from 'class-validator';
 import { AuthService } from './auth.service';
 
-class Password {
-  @ApiProperty({ format: 'password', writeOnly: true, minLength: 15, maxLength: 128 })
-  @IsString() @Length(15, 128) @Matches(/\S/)
-  password!: string;
-}
+import { Password } from './password.dto';
 class WebLogin extends Password {
   @ApiProperty() @IsString() @Length(1, 100) @Matches(/\S/)
   username!: string;
 }
-class MobileLogin extends Password {
+class MobileLogin {
+  // Initial credentials may be shorter. Replacement passwords still use Password.
+  @ApiProperty({format:'password',writeOnly:true,minLength:1,maxLength:128})
+  @IsString() @Length(1,128) @Matches(/\S/)
+  password!: string;
+
   @ApiProperty() @IsString() @Length(1, 100) @Matches(/\S/)
   identityNumber!: string;
 }
