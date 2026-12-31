@@ -22,6 +22,8 @@ const academicState = new Schema({
 export const auditEventSchema = defineSchema('auditEvents', {
   institutionId: ref('institutions', false),
   academicYear: { ...integer, required:false, min:1000, max:9999 },
+  ordinal: {...integer,required:false,max:3},
+  affectedCount: {...integer,min:0,required:false},
   academicBefore: academicState,
   academicAfter: academicState,
   courseBefore: courseState,

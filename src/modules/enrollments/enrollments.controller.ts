@@ -2,7 +2,7 @@ import { Body, Controller, Get, Header, HttpCode, Param, Post } from '@nestjs/co
 import { ApiCookieAuth, ApiHeader, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Credential } from '../auth/transport';
 import { CoursesPath } from '../courses/course.dto';
-import { AnnualDirectory, CreateEnrollment, TransferEnrollment } from './enrollment.dto';
+import { AnnualDirectory, CreateEnrollment, GroupTransfer, TransferEnrollment } from './enrollment.dto';
 import { ConfirmInput, ConfirmResult, PreviewInput, PreviewResult } from './preview';
 import { EnrollmentsService } from './enrollments.service';
 
@@ -35,6 +35,13 @@ export class EnrollmentsController {
   @ApiResponse({status:200,type:ConfirmResult})
   confirm(@Credential() header:string,@Param() path:CoursesPath,@Body() input:ConfirmInput) {
     return this.service.confirm(header,path,input);
+  }
+
+  @Post('group-transfer') @HttpCode(200) @Header('Cache-Control','no-store')
+  @ApiHeader({name:'X-Notika-Client',required:true,schema:{type:'string',default:'web'}})
+  @ApiResponse({status:200,type:AnnualDirectory})
+  groupTransfer(@Credential() header:string,@Param() path:CoursesPath,@Body() input:GroupTransfer) {
+    return this.service.directory(header,path,input);
   }
 
   @Post('transfer') @Header('Cache-Control','no-store')

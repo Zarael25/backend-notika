@@ -7,24 +7,25 @@ import { hashPassword } from '../auth/password';
 import { AuthService } from '../auth/auth.service';
 import { compareStudents } from '../users/student-order';
 import { prepareNewStudent } from '../users/student-record';
-import type { CreateStudent, EditStudent, IdentityResult, StudentPath, StudentStatus, StudentSummary, StudentView } from './student.dto';
+import type { UnlinkClassroom, CreateStudent, EditStudent, IdentityResult, StudentPath, StudentStatus, StudentSummary, StudentView } from './student.dto';
 
 type Student = {
   _id: Types.ObjectId;
   studentCode: string;
   studentRevision?: number;
+  classroomUserId?: string;
   active: boolean;
   identityNumber: string;
   profile: {displayName:string; hasSingleSurname?:boolean; email?:string; mobilePhone?:string};
 };
 
 function summary(user:Student): StudentSummary {
-  return {id:String(user._id),studentCode:user.studentCode,displayName:user.profile.displayName,
+  return {classroomLinked:!!user.classroomUserId,id:String(user._id),studentCode:user.studentCode,displayName:user.profile.displayName,
     hasSingleSurname:user.profile.hasSingleSurname===true,active:user.active,revision:user.studentRevision ?? 1};
 }
 
 function view(user:Student): StudentView {
-  return {...summary(user),identityNumber:user.identityNumber,
+  return {...summary(user),classroomUserId:user.classroomUserId,identityNumber:user.identityNumber,
     email:user.profile.email,mobilePhone:user.profile.mobilePhone};
 }
 
@@ -80,7 +81,7 @@ export class StudentsService {
       const members=await m.memberships.find({institutionId:id,roles:['student'],active:true})
         .select('userId').session(session);
       const users=await m.users.find({...studentFilter,_id:{$in:members.map(x=>x.userId)}})
-        .select('studentCode studentRevision active profile.displayName profile.hasSingleSurname').session(session);
+        .select('studentCode studentRevision classroomUserId active profile.displayName profile.hasSingleSurname').session(session);
       return users.map(summary).sort(compareStudents);
     });
   }
@@ -116,6 +117,18 @@ export class StudentsService {
     return this.run(header,id,'student.create',undefined,async session=>{
       const user=await createStudent(this.db.models,session,id,input);
       return view(user);
+    });
+  }
+
+  unlinkClassroom(header:string,path:StudentPath,input:UnlinkClassroom) {
+    return this.run(header,path.id,'student.unlinkClassroom',path.studentId,async session=>{
+      const user=await this.find(path,session);
+      if (input.confirmed!==true || !user.classroomUserId || user.classroomUserId!==input.classroomUserId ||
+          (user.studentRevision ?? 1)!==input.revision) throw new ConflictException();
+      user.classroomUserId=undefined;
+      user.studentRevision=input.revision+1;
+      await user.save({session});
+      return summary(user);
     });
   }
 

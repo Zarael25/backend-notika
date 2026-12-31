@@ -29,7 +29,25 @@ await withDev(async connection=>{
     const subject=await new m.subjects({institutionId,name:'Materia temporal'}).save({session});
     const course=await new m.courses({...scope,grade:3,section:'A',level:'secondary',shift:'morning'}).save({session});
     const group=await directory.create('owner',school,academicYear,{subjectId:subject.id,teacherId:teacher.id,
-      courseIds:[course.id],terms:[40,41,42].map(practice=>({practice,exam:45}))});
+      courseIds:[course.id]});
+    const change={practice:36,exam:44,revision:0,confirmed:true};
+    const original=await m.classes.findById(group.id).session(session);
+    assert.equal((await directory.limits('owner',school,academicYear)).practice,40);
+    await assert.rejects(directory.limits('assistant',school,academicYear,change),{status:403});
+    await directory.limits('owner',school,academicYear,change);
+    await assert.rejects(directory.limits('owner',school,academicYear,change),{status:409});
+    const updated=await m.classes.findById(group.id).session(session);
+    assert.deepEqual(updated.gradingTerms.flatMap(t=>t.categories.map(c=>String(c.categoryId))),
+      original.gradingTerms.flatMap(t=>t.categories.map(c=>String(c.categoryId))));
+    const second=await new m.subjects({institutionId,name:'Otra materia temporal'}).save({session});
+    const inherited=await directory.create('owner',school,academicYear,{subjectId:second.id,teacherId:teacher.id,courseIds:[course.id]});
+    const newer=await m.classes.findById(inherited.id).session(session);
+    for (const entry of [updated,newer]) {
+      assert.equal(entry.gradingTerms.length,3);
+      for (const term of entry.gradingTerms) assert.deepEqual(term.categories.map(c=>c.maxPoints),[36,44]);
+    }
+    await m.periods.insertMany([1,2,3].map(ordinal=>({...scope,academicYear:2027,ordinal,isCurrent:ordinal===1})),{session,ordered:true});
+    assert.equal((await directory.limits('owner',school,2027)).practice,40);
     const read=()=>directory.roster('assistant',{id:school,year:String(academicYear),classId:group.id,courseId:course.id});
     const check=action=>access.authorize('assistant',group.id,action);
     const grant=permissions=>access.setGrant('owner',group.id,member.id,permissions);
@@ -48,7 +66,7 @@ await withDev(async connection=>{
       find:filter=>m.auditEvents.find({...filter,institutionId}).session(session),
     }}},auth);
     const events=await reader.recent('owner');
-    assert.equal(events.find(e=>e.action==='class.create').academicAfter.terms[2].practice,42);
+    assert.equal(events.find(e=>e.action==='class.create' && String(e.classId)===group.id).academicAfter.terms[2].practice,40);
     assert.equal(events.filter(e=>e.action==='class.roster' && e.status==='denied').length,2);
     assert.ok(events.some(e=>e.action==='revokeGrant' && e.status==='success'));
     assert.ok(events.some(e=>e.action==='access.approveGrades' && e.status==='denied'));
@@ -59,7 +77,7 @@ await withDev(async connection=>{
   assert.equal(await m.users.countDocuments({_id:assistant}),0);
   assert.equal(await m.institutions.countDocuments({_id:institutionId}),0);
   assert.equal(await m.auditEvents.countDocuments({actorUserId:{$in:[owner,assistant]}}),0);
-  console.log('M07 grant, revocation, audit projection and rollback verified.');
+  console.log('M07 annual limits, grant, revocation, audit projection and rollback verified.');
 },{prepareTeachers:true}).catch(e=>{
   console.error(e.name,e.code,e.status,e.path,e.stack?.split('\n').filter(s=>s.includes('test-m07-dev')));
   process.exitCode=1;

@@ -170,10 +170,9 @@ await withDev(async connection=>{
       assert.equal((await write(1,[block])).revision,1);
       assert.deepEqual((await blockDirectory(String(other))).blocks,[]);
       await assert.rejects(write(0,[]),/catálogo/);
-      const input={teacherId:teacher.id,subjectId:subject.id,courseIds:[first.id,second.id],
-        terms:[40,41,42].map(practice=>({practice,exam:45}))};
+      const input={teacherId:teacher.id,subjectId:subject.id,courseIds:[first.id,second.id]};
       assert.deepEqual(await listClasses(id,'2026'),[]);
-      await assert.rejects(createClass(id,'2026',{...input,terms:[]}),/máximos/);
+      await assert.rejects(createClass(id,'2026',{...input,terms:[]}),/profesor/);
       await assert.rejects(createClass(id,'2026',{...input,subjectId:otherSubject.id}),/operación/);
       const group=await createClass(id,'2026',input);
       assert.deepEqual(await listClasses(id,'2026'),[group]);
@@ -213,7 +212,7 @@ await withDev(async connection=>{
       assert.equal(change.academicAfter.color,editedSubject.color);
       const created=history.find(e=>e.action==='class.create').academicAfter;
       assert.deepEqual(created.courseIds.map(String),input.courseIds);
-      assert.deepEqual(created.terms,input.terms);
+      assert.ok(!('terms' in created));
       const blocks=history.filter(e=>e.action==='blocks.update');
       assert.equal(blocks[0].academicAfter.blocks[0].code,'TEC');
       assert.equal(blocks[1].academicBefore.blocks[0].name,block.name);

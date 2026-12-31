@@ -80,6 +80,14 @@ await withDev(async connection=>{
     assert.equal(later.transfers.length,0);
     assert.equal(person(await run()).courseId,initial.courseId);
     assert.equal(await m.auditEvents.countDocuments({institutionId,action:'enrollment.transfer'}).session(session),2);
+    const selected=(await run()).students.filter(s=>s.courseId===String(courseIds[0])).map(s=>({
+      studentId:s.studentId,fromEnrollmentId:s.enrollmentId,revision:s.revision}));
+    assert.equal(selected.length,2);
+    const batch={courseId:String(courseIds[1]),confirmed:true,students:selected};
+    await assert.rejects(run({...batch,students:[selected[0],{...selected[1],revision:999}]}),{status:409});
+    assert.equal((await run()).students.filter(s=>s.courseId===String(courseIds[0])).length,2);
+    assert.equal((await run(batch)).students.filter(s=>s.courseId===batch.courseId).length,2);
+    await assert.rejects(run(batch),{status:409});
     throw rollback;
   }),error=>error===rollback);
   assert.equal(await m.enrollments.countDocuments({courseId:{$in:courseIds}}),0);

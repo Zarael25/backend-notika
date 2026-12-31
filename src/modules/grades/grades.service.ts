@@ -32,7 +32,7 @@ export class GradesService {
     const m = this.db.models;
     const term = { classId: group.classId, periodId: context.selectedPeriodId };
     const now = new Date();
-    const assessments = await m.assessments.find({ ...term, active: true,
+    const assessments = await m.assessments.find({ ...term, active: true, excludedSeats:{$ne:classEnrollmentId},
       categoryId: { $in: group.categories.map(c => c.id) } }, 'categoryId code title maxScore').sort({ code: 1 });
     const grades = await m.grades.find({ classEnrollmentId, assignmentStatus: 'assigned',
       assessmentId: { $in: assessments.map(a => a._id) }, 'published.publishedAt': { $lte: now },
@@ -44,7 +44,10 @@ export class GradesService {
     }, 'gradeId revision reviewItemId sentScore readScore writtenAt verifiedAt');
     const approvals = await m.reviewItems.find({
       _id: { $in: attempts.map(a => a.reviewItemId) }, decision: 'approved',
-    }, 'gradeId revision gradeHistoryId decidedAt decidedBy');
+    }, 'gradeId revision gradeHistoryId decidedAt decidedBy ownerUserId reviewBatchId score studentCode');
+    const global=approvals.filter(a=>a.ownerUserId);
+    const owners=global.length?await m.users.find({_id:{$in:global.map(a=>a.ownerUserId)},systemRole:'owner'},'_id'):[];
+    const batches=global.length?await m.reviewBatches.find({...term,_id:{$in:global.map(a=>a.reviewBatchId)}},'ownerUserId'):[];
     const proposals = await m.gradeHistory.find({
       _id: { $in: approvals.map(a => a.gradeHistoryId) }, action: 'proposed',
     }, 'gradeId revision score result');
@@ -63,10 +66,13 @@ export class GradesService {
         const sync = attempts.find(s => s._id.equals(p.syncAttemptId));
         const approval = approvals.find(r => r._id.equals(sync?.reviewItemId));
         const proposal = proposals.find(h => h._id.equals(approval?.gradeHistoryId));
-        if (!sync || !approval || !proposal || !approval.decidedBy ||
+        if (!sync || !approval || !proposal ||
+            (approval.ownerUserId ? (approval.decidedBy || approval.score!==p.score || approval.studentCode!==actor.user.studentCode ||
+              !owners.some(u=>u._id.equals(approval.ownerUserId)) ||
+              !batches.some(b=>b._id.equals(approval.reviewBatchId) && b.ownerUserId?.equals(approval.ownerUserId))) : !approval.decidedBy) ||
             ![sync, approval, proposal].every(row => row.gradeId.equals(grade._id) && row.revision === p.revision) ||
             !(approval.decidedAt <= sync.writtenAt && sync.writtenAt <= sync.verifiedAt && sync.verifiedAt <= p.publishedAt) ||
-            !(p.score >= 1 && p.score <= a.maxScore) || (p.result === 'notSubmitted' && p.score !== 1) ||
+            !(p.score >= 1 && p.score <= a.maxScore) || (p.result === 'copied' && p.score !== 2) || (p.result === 'notSubmitted' && p.score !== 1) ||
             proposal.result !== p.result || proposal.score !== p.score ||
             sync.sentScore !== p.score || sync.readScore !== p.score) return [];
         versions.set(String(grade._id), p.version);

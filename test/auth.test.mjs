@@ -109,3 +109,17 @@ test('web login sets only an HttpOnly cookie and enforces the browser boundary',
   assert.equal(out.status,204);
   assert.match(out.headers.get('set-cookie'),/1970/);
 });
+
+test('M11.08 · verify the current web owner without replacing the session',async()=>{
+  const password=randomBytes(24).toString('hex');
+  const passwordHash=await hashPassword(password);
+  const users={db:{readyState:1},findOne:q=>({select:async()=>q._id==='owner' && q['session.tokenHash']==='session'?{passwordHash}:null})};
+  const auth=new AuthService({models:{users}});
+  const identity={user:{_id:'owner',session:{channel:'web'}},tokenHash:'session',scope:{systemRole:'owner'}};
+  auth.authenticate=async()=>identity;
+  await assert.rejects(auth.confirmOwner('cookie','other',password),{status:403});
+  await assert.rejects(auth.confirmOwner('cookie','owner',password+'x'),{status:401});
+  assert.ok(await auth.confirmOwner('cookie','owner',password) instanceof Date);
+  identity.scope.systemRole='assistant';
+  await assert.rejects(auth.confirmOwner('cookie','owner',password),{status:403});
+});

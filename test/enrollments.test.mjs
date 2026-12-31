@@ -20,6 +20,10 @@ test('annual enrollment HTTP contract enforces scope and explicit transfer confi
   for(const patch of [{confirmed:false},{confirmed:'true'},{confirmed:undefined},{revision:-1},
     {fromEnrollmentId:'invalid'},{courseId:undefined},{studentId:'bad'},{listNumber:1}])
     assert.equal((await send('/transfer',{...transfer,...patch})).status,400);
+  const batch={courseId:create.courseId,confirmed:true,students:[{studentId:create.studentId,fromEnrollmentId:transfer.fromEnrollmentId,revision:0}]};
+  assert.equal((await send('/group-transfer',batch)).status,401);
+  for (const patch of [{confirmed:false},{students:[]},{students:[null]},{students:[...batch.students,...batch.students]}])
+    assert.equal((await send('/group-transfer',{...batch,...patch})).status,400);
   const preview={courseId:create.courseId,rows:[{row:3,displayName:'Vega Ana',identityNumber:'0012-X',active:false}]};
   assert.equal((await send('/preview',preview)).status,401);
   assert.equal((await send('/preview',preview,{cookie:'notika_web=test'})).status,403);
@@ -40,10 +44,11 @@ test('annual enrollment HTTP contract enforces scope and explicit transfer confi
     assert.equal((await send()).status,403);
     assert.equal((await send('',create)).status,403);
     assert.equal((await send('/transfer',transfer)).status,403);
+    assert.equal((await send('/group-transfer',batch)).status,403);
     assert.equal((await send('/preview',preview)).status,403);
     assert.equal((await send('/confirm',confirm)).status,403);
   }
-  assert.equal(events.length,10);
+  assert.equal(events.length,12);
   for (const action of ['import.preview','import.confirm']) {
     const denials=events.filter(e=>e.action===action);
     assert.equal(denials.length,2);

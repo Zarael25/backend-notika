@@ -30,21 +30,35 @@ export async function classAssignment(models: Models, session: ClientSession, in
 }
 
 // The annual enrollment supplies the student and parallel. The class supplies the block.
-export async function classSeat(models: Models, session: ClientSession,
-  institutionId: Id, academicYear: number, classId: Id, enrollmentId: Id) {
+export async function classSeats(models: Models, session: ClientSession,
+  institutionId: Id, academicYear: number, classId: Id, courseId: Id, enrollmentIds: string[]) {
   const scope = { institutionId, academicYear };
   const group = await models.classes.findOne({ ...scope, _id: classId }).session(session);
-  const enrollment = await models.enrollments.findOne({ _id: enrollmentId, status: 'active' }).session(session);
-  if (!group || !enrollment) throw new NotFoundException();
+  const rows = await models.enrollments.find({ _id: {$in:enrollmentIds}, courseId, status:'active' }).session(session);
+  if (!group || rows.length!==enrollmentIds.length) throw new NotFoundException();
   if (!await models.institutions.exists({ _id: institutionId, active: true }).session(session) ||
       !await models.subjects.exists({ _id: group.subjectId, institutionId, active: true }).session(session))
     throw new NotFoundException();
-  const { courseId, studentMembershipId } = enrollment;
-  if (!group.courseIds.some((id: Id) => String(id) === String(courseId)) ||
-      !await models.courses.exists({ ...scope, _id: courseId, active: true }).session(session) ||
-      !await models.memberships.exists({ institutionId, _id: studentMembershipId,
-        roles: 'student', active: true }).session(session)) throw new ConflictException();
-  const code = group.specialtyBlockCode;
-  return { ...scope, classId, enrollmentId, studentMembershipId,
-    ...(code ? { specialtyBlockCode: code } : {}) };
+  if (!group.courseIds.some((id: Id) => String(id) === String(courseId).toLowerCase()) ||
+      !await models.courses.exists({ ...scope, _id: courseId, active: true }).session(session))
+    throw new ConflictException();
+  const ids=rows.map(row=>row.studentMembershipId);
+  const members=await models.memberships.find({institutionId,_id:{$in:ids},roles:'student',active:true})
+    .select('userId enrollmentRevision').session(session);
+  if (members.length!==rows.length) throw new ConflictException();
+  const count=await models.users.countDocuments({_id:{$in:members.map(member=>member.userId)},
+    studentCode:{$exists:true},systemRole:{$exists:false},username:{$exists:false}}).session(session);
+  if (count!==members.length) throw new NotFoundException();
+  const code=group.specialtyBlockCode;
+  const fields=rows.map(({_id:enrollmentId,studentMembershipId})=>({ ...scope, classId, enrollmentId, studentMembershipId,
+    ...(code ? { specialtyBlockCode: code } : {}) }));
+  return {fields,members,code};
+}
+
+export async function classSeat(models: Models, session: ClientSession,
+  institutionId: Id, academicYear: number, classId: Id, enrollmentId: Id) {
+  const enrollment=await models.enrollments.findById(enrollmentId).session(session);
+  if (!enrollment) throw new NotFoundException();
+  const {fields}=await classSeats(models,session,institutionId,academicYear,classId,enrollment.courseId,[String(enrollmentId)]);
+  return fields[0];
 }

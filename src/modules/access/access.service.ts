@@ -101,7 +101,7 @@ export class AccessService {
       throw new ForbiddenException();
     }
     return this.db.models.auditEvents.find({actorRole:{$in:['owner','assistant']}})
-      .select('actorUserId actorRole action status target createdAt classId institutionId permissions academicYear courseBefore courseAfter academicBefore academicAfter')
+      .select('actorUserId actorRole action status target createdAt classId institutionId permissions academicYear ordinal affectedCount courseBefore courseAfter academicBefore academicAfter')
       .sort({createdAt:-1,_id:-1}).limit(50).lean();
   }
 }

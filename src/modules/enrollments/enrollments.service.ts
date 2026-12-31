@@ -8,48 +8,61 @@ import { requireCourseYear } from '../courses/course.rules';
 import { createStudent } from '../students/students.service';
 import { previewRows, type ConfirmInput, type ConfirmResult, type PreviewInput } from './preview';
 import { compareStudents } from '../users/student-order';
-import type { AnnualDirectory, AnnualStudent, CreateEnrollment, TransferEnrollment } from './enrollment.dto';
+import type { AnnualDirectory, AnnualStudent, CreateEnrollment, GroupTransfer, TransferEnrollment } from './enrollment.dto';
 
 type Scope = {institutionId:string; academicYear:number};
 type Change = CreateEnrollment | TransferEnrollment;
 type Models = DatabaseService['models'];
 
-async function assign(m:Models,session:ClientSession,scope:Scope,input:Change) {
+async function assign(m:Models,session:ClientSession,scope:Scope,input:Change | GroupTransfer) {
   const {institutionId}=scope;
-  const member=await m.memberships.findOne({institutionId,userId:input.studentId,active:true,roles:['student']}).session(session);
-  if (!member || !await m.users.exists({_id:input.studentId,studentCode:{$exists:true},
-    systemRole:{$exists:false},username:{$exists:false}}).session(session)) throw new NotFoundException();
-
-  const revision=member.enrollmentRevision ?? 0;
+  const courseId=input.courseId.toLowerCase();
+  const requests='students' in input ? input.students : [input];
+  const byUser=new Map(requests.map(row=>[row.studentId.toLowerCase(),row]));
+  if (!byUser.size || byUser.size!==requests.length) throw new ConflictException();
+  const userIds=[...byUser.keys()];
+  const members=await m.memberships.find({institutionId,userId:{$in:userIds},active:true,roles:['student']}).session(session);
+  const users=await m.users.countDocuments({_id:{$in:userIds},studentCode:{$exists:true},
+    systemRole:{$exists:false},username:{$exists:false}}).session(session);
+  if (members.length!==requests.length || users!==requests.length) throw new NotFoundException();
   const courseIds=await m.courses.distinct('_id',scope).session(session);
-  if (!courseIds.some(id=>String(id)===input.courseId.toLowerCase())) throw new NotFoundException();
-  const studentMembershipId=member._id;
-  const rows=await m.enrollments.find({studentMembershipId,courseId:{$in:courseIds}}).session(session);
-  const active=rows.filter(row=>row.status==='active');
-  const destination=rows.find(row=>row.courseId.equals(input.courseId));
-  if (destination && destination.status!=='transferred') throw new ConflictException();
-  if ('fromEnrollmentId' in input) {
-    if (input.confirmed!==true || revision!==input.revision || active.length!==1 ||
-        !active[0]._id.equals(input.fromEnrollmentId)) throw new ConflictException();
-  } else if (active.length || destination) throw new ConflictException();
-  // Serialize changes even when simultaneous requests choose different courses.
-  const course=await m.courses.updateOne({...scope,_id:input.courseId,active:true},
+  if (!courseIds.some(id=>String(id)===courseId)) throw new NotFoundException();
+  const memberIds=members.map(member=>member._id);
+  const rows=await m.enrollments.find({studentMembershipId:{$in:memberIds},courseId:{$in:courseIds}}).session(session);
+  const at=new Date();
+  const previous:typeof rows=[];
+  const destinations=members.map(member=>{
+    const request=byUser.get(String(member.userId));
+    if (!request) throw new NotFoundException();
+    const history=rows.filter(row=>row.studentMembershipId.equals(member._id));
+    const active=history.filter(row=>row.status==='active');
+    const destination=history.find(row=>row.courseId.equals(courseId));
+    const next=destination ?? new m.enrollments({studentMembershipId:member._id,courseId});
+    if ('fromEnrollmentId' in request) {
+      const revision=member.enrollmentRevision ?? 0;
+      if (!('confirmed' in input) || input.confirmed!==true || revision!==request.revision ||
+          active.length!==1 || !active[0]._id.equals(request.fromEnrollmentId) ||
+          (destination && destination.status!=='transferred')) throw new ConflictException();
+      active[0].status='transferred';
+      previous.push(active[0]);
+      next.transfers=[...(next.transfers ?? []),{fromCourseId:active[0].courseId,at,revision:revision+1}];
+    } else if (active.length || destination || 'students' in input) throw new ConflictException();
+    next.status='active';
+    return next;
+  });
+  // Serialize changes against concurrent assignments and class registrations.
+  const course=await m.courses.updateOne({...scope,_id:courseId,active:true},
     {$inc:{assignmentRevision:1}},{session});
   if (!course.matchedCount) throw new NotFoundException();
-  await m.memberships.updateOne({_id:member._id},{$inc:{enrollmentRevision:1}},{session});
-  const next=destination ?? new m.enrollments({studentMembershipId,courseId:input.courseId});
-  if ('fromEnrollmentId' in input) {
-    const previous=active[0];
-    const at=new Date();
-    previous.status='transferred';
-    await previous.save({session});
-    await m.classEnrollments.updateMany({...scope,studentMembershipId,enrollmentId:previous._id,status:'active'},
+  await m.memberships.updateMany({_id:{$in:memberIds}},{$inc:{enrollmentRevision:1}},{session});
+  if (previous.length) {
+    await m.enrollments.bulkSave(previous,{session});
+    await m.classEnrollments.updateMany({...scope,status:'active',
+      $or:previous.map(row=>({studentMembershipId:row.studentMembershipId,enrollmentId:row._id}))},
       {$set:{status:'transferred',endsAt:at}},{session});
-    next.transfers=[...(next.transfers ?? []),{fromCourseId:previous.courseId,at,revision:revision+1}];
   }
-  next.status='active';
-  await next.save({session});
-  return next._id;
+  await m.enrollments.bulkSave(destinations,{session});
+  return destinations.map(row=>row._id);
 }
 
 async function readDirectory(m:Models,session:ClientSession,scope:Scope):Promise<AnnualDirectory> {
@@ -145,7 +158,7 @@ export class EnrollmentsService {
           if (!origin || current.revision===undefined) throw new ConflictException();
           change={...change,confirmed:true,revision:current.revision,fromEnrollmentId:String(origin._id)};
         }
-        const enrollment=await assign(m,session,school,change);
+        const [enrollment]=await assign(m,session,school,change);
         await record(this.db,{...event,action:action==='transfer'?'enrollment.transfer':'enrollment.create',
           target:{collection:'enrollments',documentId:enrollment}},session);
         await record(this.db,{...audit,status:'success',target:{collection:'enrollments',documentId:enrollment}},session);
@@ -157,10 +170,10 @@ export class EnrollmentsService {
     }
   }
 
-  async directory(header:string,path:CoursesPath,input?:Change) {
+  async directory(header:string,path:CoursesPath,input?:Change | GroupTransfer) {
     const {user,scope}=await this.auth.authenticate(header);
     const school={institutionId:path.id,academicYear:Number(path.year)};
-    const action=!input?'enrollment.list':'fromEnrollmentId' in input?'enrollment.transfer':'enrollment.create';
+    const action=!input?'enrollment.list':'confirmed' in input?'enrollment.transfer':'enrollment.create';
     const event={...school,actorUserId:user._id,actorRole:scope.systemRole ?? 'student',action};
     const target={collection:'institutions',documentId:path.id};
     if (user.session.channel!=='web' || scope.systemRole!=='owner') {
@@ -171,9 +184,12 @@ export class EnrollmentsService {
     try {
       return await this.db.transaction(async session=>{
         await requireCourseYear(m,session,path.id,school.academicYear);
-        const id=input && await assign(m,session,school,input);
+        const ids=input && await assign(m,session,school,input);
         const directory=await readDirectory(m,session,school);
-        await record(this.db,{...event,status:'success',target:id?{collection:'enrollments',documentId:id}:target},session);
+        if (ids) {
+          await m.auditEvents.insertMany(ids.map(documentId=>({...event,status:'success',createdAt:new Date(),
+            target:{collection:'enrollments',documentId}})),{session,ordered:true});
+        } else await record(this.db,{...event,status:'success',target},session);
         return directory;
       });
     } catch (error) {

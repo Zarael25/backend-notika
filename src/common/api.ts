@@ -1,5 +1,5 @@
 import {
-  ArgumentsHost, Catch, ExceptionFilter, HttpException, INestApplication,
+  ArgumentsHost, ConflictException, Catch, ExceptionFilter, HttpException, INestApplication,
   ServiceUnavailableException, ValidationPipe,
 } from '@nestjs/common';
 import { origins, cookieName } from '../modules/auth/transport';
@@ -17,6 +17,10 @@ const errors: Record<number, [string, string]> = {
   503: ['UNAVAILABLE', 'Servicio no disponible.'],
 };
 
+export class ActivityConflict extends ConflictException {
+  constructor(readonly reason:'aboveMaximum'|'differentCourse'|'duplicateCode') { super(reason); }
+}
+
 export class ReadinessUnavailable extends ServiceUnavailableException {}
 
 @Catch()
@@ -25,6 +29,12 @@ class ApiExceptionFilter implements ExceptionFilter {
     const response = host.switchToHttp().getResponse();
     if (error instanceof ReadinessUnavailable) {
       return response.status(503).json({ status: 'unavailable' });
+    }
+    if(error instanceof ActivityConflict) return response.status(409).json({statusCode:409,code:error.reason});
+    if(error instanceof ConflictException){
+      const body=error.getResponse();
+      if(typeof body==='object' && 'code' in body && (body.code==='staleSync' || body.code==='uncertainSync'))
+        return response.status(409).json({statusCode:409,code:body.code});
     }
     const statusCode = error instanceof HttpException ? error.getStatus() : 500;
     const [code, message] = errors[statusCode] ?? ['REQUEST_ERROR', 'No se pudo completar la solicitud.'];

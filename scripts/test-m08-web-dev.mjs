@@ -104,11 +104,17 @@ await withDev(async connection=>{
           const [subject]=await add(m.subjects,[{institutionId:school,name:'Materia ficticia'}]);
           const [teacher]=await add(m.teachers,[{institutionId:school,displayName:'Docente'}]);
           const group=await nest.get(ClassesService).create('Cookie '+token,id,2026,{subjectId:subject.id,
-            teacherId:teacher.id,courseIds:[a.id,b.id],terms:Array(3).fill({practice:40,exam:45})});
+            teacherId:teacher.id,courseIds:[a.id,b.id]});
           const roster=input=>loadRoster(id,2026,group.id,a.id,input);
           const update=(row,action)=>roster({enrollmentId:row.enrollmentId,revision:row.revision,action,confirmed:true});
-          const [first]=(await roster()).students;
-          const joined=(await update(first,'enroll')).students[0];
+          const [first,secondStudent]=(await roster()).students;
+          const batch=rows=>roster({students:rows.map(({enrollmentId,revision})=>({enrollmentId,revision})),confirmed:true});
+          await assert.rejects(batch([first,{...secondStudent,revision:secondStudent.revision+1}]));
+          assert.deepEqual((await roster()).students.map(s=>s.status),['unassigned','unassigned']);
+          assert.deepEqual((await batch([first,secondStudent])).students.map(s=>s.status),['enrolled','enrolled']);
+          const [current]=(await roster()).students;
+          await update(current,'withdraw');
+          const joined=(await update((await roster()).students[0],'enroll')).students[0];
           assert.equal(joined.status,'enrolled');
           assert.equal((await update(joined,'withdraw')).students[0].status,'unassigned');
         }

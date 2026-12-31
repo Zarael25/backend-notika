@@ -11,7 +11,7 @@ import { compareStudents } from '../users/student-order';
 type RosterEntry = Omit<RosterStudent,'listNumber'> & {hasSingleSurname:boolean};
 
 export async function readRoster(m:DatabaseService['models'],session:ClientSession,path:RosterPath,
-  actor:{id:Types.ObjectId|string;assistant:boolean}):Promise<RosterView> {
+  actor:{id:Types.ObjectId|string;assistant:boolean},seatIds?:Map<string,string>,singleCodes?:Set<string>):Promise<RosterView> {
   const institutionId=path.id, academicYear=Number(path.year);
   const classId=path.classId.toLowerCase(), courseId=path.courseId.toLowerCase();
   const scope={institutionId,academicYear};
@@ -65,6 +65,8 @@ export async function readRoster(m:DatabaseService['models'],session:ClientSessi
     const match=seat && String(seat.studentMembershipId)===String(enrollment.studentMembershipId)
       ? String(seat.classId) : undefined;
     const subject=match?alternatives.get(match):undefined;
+    if (seat && match===classId) seatIds?.set(user.studentCode,String(seat._id));
+    if(!actor.assistant && user.profile.hasSingleSurname)singleCodes?.add(user.studentCode);
     ordered.push({
       ...(editable ? {enrollmentId:String(enrollment._id),revision:revisions.get(String(enrollment.studentMembershipId))} : {}),
       hasSingleSurname:user.profile.hasSingleSurname===true,

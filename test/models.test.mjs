@@ -49,8 +49,8 @@ test('24 models validate all 259 documents without losing fields',async()=>{
 });
 test('all unique keys and partial filters match the catalog',()=>{
   const expected=load('indexes.json').filter(x=>x.unique);
-  assert.equal(expected.length,22);
-  assert.equal(Object.values(models).flatMap(m=>m.schema.indexes()).length,22);
+  assert.equal(expected.length,24);
+  assert.equal(Object.values(models).flatMap(m=>m.schema.indexes()).length,24);
   for(const spec of expected){
     const pair=models[spec.collection].schema.indexes().find(([key])=>JSON.stringify(key)===JSON.stringify(spec.key));
     assert.equal(pair[1].unique,true);
@@ -138,4 +138,57 @@ test('subject colors and institutional block codes are normalized and validated'
   for (const color of ['red','#000','112233','#ZZ0000','',null]) {
     await assert.rejects(new models.subjects({...fields,color}).validate());
   }
+});
+
+import {saveDecisions,selectedDecisions} from '../dist/modules/reviews/decisions.js';
+import {savedCell,gradeControls} from '../dist/modules/classes/gradebook.js';
+test('M11.07 · selected and bulk decisions validate owner, exact revisions and keep the prior publication',async()=>{
+  const id=()=>new mongoose.Types.ObjectId();
+  const owner=String(id()),period=id(),classId=String(id()),gradeId=String(id()),historyId=String(id());
+  const scope={classId,ordinal:3,links:[{tabTitle:'3A-D',tabId:0}],fileId:'fictional',revision:1,classRevision:2};
+  const grade={gradeId,historyId,revision:2,draftRevision:2,draft:30,draftStatus:'pending'};
+  const book={activities:[{id:String(id())},{id:String(id())}],students:[{seatId:String(id()),cells:[grade,{...grade,gradeId:String(id()),historyId:String(id())}]}]};
+  const cell={key:'a'.repeat(64),decision:'pending',address:'M6',proposal:30,status:'change'};
+  const view={students:[{tab:'3A-D',studentCode:'EST-123',cells:[cell,{...cell,key:'b'.repeat(64),address:'O6'}]}]};
+  const input={keys:[cell.key],decision:'approved',confirmed:true,reason:'Ensayo'};
+  const proposals=book.students[0].cells.map(g=>({_id:g.historyId,gradeId:g.gradeId,score:30,result:'graded',action:'proposed',revision:2,sequence:1}));
+  const inserted={};
+  const store=name=>({insertMany:async docs=>{
+    for(const d of docs)await new models[name](d).validate();
+    inserted[name]=docs;
+  }});
+  let writes;
+  const fake={periods:{findOne:()=>({session:async()=>({_id:period})})},
+    classes:{updateOne:async()=>({matchedCount:1})},reviewBatches:store('reviewBatches'),reviewItems:store('reviewItems'),
+    gradeHistory:{...store('gradeHistory'),find:()=>({select:()=>({session:async()=>proposals})})},
+    grades:{bulkWrite:async ops=>{writes=ops;return {matchedCount:ops.length}}}};
+  const run=()=>saveDecisions(fake,{},scope,book,view,input,owner);
+  assert.equal((await run()).saved,1);
+  assert.equal(writes[0].updateOne.update.$set['draft.status'],'approved');
+  assert.equal(inserted.reviewItems[0].ownerUserId,owner);
+  assert.equal(inserted.reviewItems[0].gradeHistoryId,historyId);
+  assert.equal(inserted.gradeHistory[0].sequence,2);
+  assert.equal(inserted.reviewBatches[0].teacherMembershipId,undefined);
+  await assert.rejects(new models.reviewItems({...inserted.reviewItems[0],decidedBy:id()}).validate());
+  input.keys.push('b'.repeat(64));
+  assert.equal((await run()).saved,2);
+  input.decision='rejected';
+  assert.equal((await run()).saved,2);
+  assert.equal(inserted.gradeHistory[0].action,'rejected');
+  for(const op of writes){
+    const u=op.updateOne.update;
+    assert.equal(u.$unset.draft,1);
+    assert.equal(u.$set.rejectedRevision,2);
+    assert.ok(!('published' in u.$unset) && !('published' in u.$set) && !('original' in u.$unset));
+  }
+  const rejected={revision:2,rejectedRevision:2,assignmentStatus:'assigned',original:{score:30}};
+  const summary=g=>gradeControls([{id:'a',category:'practice'}],[savedCell(g)],{practice:40,exam:45}).summary.practice;
+  assert.equal(summary(rejected).counted,0);
+  assert.equal(summary({...rejected,published:{score:12,result:'graded'}}).average,12);
+  for(const change of [{confirmed:false},{keys:[cell.key,cell.key]},{keys:['c'.repeat(64)]},{reason:'  '}]){
+    assert.throws(()=>selectedDecisions(scope,book,view,{...input,...change}));
+  }
+  grade.revision++;await assert.rejects(run);grade.revision--;
+  cell.status='excluded';await assert.rejects(run);cell.status='conflict';await assert.rejects(run);
+  cell.status='change';proposals[0].score=29;await assert.rejects(run);
 });

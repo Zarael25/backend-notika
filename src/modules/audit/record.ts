@@ -20,6 +20,8 @@ export interface Event {
   academicBefore?:AcademicState;
   academicAfter?:AcademicState;
   academicYear?: number;
+  ordinal?: number;
+  affectedCount?: number;
   courseBefore?: CourseState;
   courseAfter?: CourseState;
   institutionId?: Id;

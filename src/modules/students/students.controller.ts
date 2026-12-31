@@ -2,7 +2,7 @@ import { Body, Controller, Get, Header, HttpCode, Param, Patch, Post, Put } from
 import { ApiCookieAuth, ApiHeader, ApiProperty, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Credential } from '../auth/transport';
 import { InstitutionId } from '../institutions/institution.dto';
-import { CreateStudent, EditStudent, IdentityCheck, IdentityResult, StudentPath, StudentStatus, StudentSummary, StudentView } from './student.dto';
+import { UnlinkClassroom, CreateStudent, EditStudent, IdentityCheck, IdentityResult, StudentPath, StudentStatus, StudentSummary, StudentView } from './student.dto';
 import { Password } from '../auth/password.dto';
 import { IsInt, Min } from 'class-validator';
 import { StudentsService } from './students.service';
@@ -46,6 +46,12 @@ export class StudentsController {
   @ApiResponse({status:201,type:StudentView})
   create(@Credential() header:string,@Param() path:InstitutionId,@Body() input:CreateStudent) {
     return this.students.create(header,path.id,input);
+  }
+
+  @Patch(':studentId/classroom') @ApiHeader(client) @Header('Cache-Control','no-store')
+  @ApiResponse({status:200,type:StudentSummary})
+  unlinkClassroom(@Credential() header:string,@Param() path:StudentPath,@Body() input:UnlinkClassroom) {
+    return this.students.unlinkClassroom(header,path,input);
   }
 
   @Patch(':studentId/status') @ApiHeader(client) @Header('Cache-Control','no-store')

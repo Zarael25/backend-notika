@@ -120,3 +120,30 @@ test('unique code collision retries the transaction but a concurrent duplicate i
   assert.equal(users.length,1);
   assert.equal(members.length,1);
 });
+
+test('Classroom status is separate from access, unlink requires owner, matching ID and confirmation',async t=>{
+  const {db,users,events}=sandbox(t);
+  const service=new StudentsService(db,actor());
+  const created=await service.create('',id,{...input,active:false});
+  const path={id,studentId:created.id};
+  assert.equal(created.classroomLinked,false);
+  users[0].classroomUserId='google-test';
+  const query=value=>({select(){return this},session:async()=>value});
+  db.models.memberships.find=()=>query([{userId:users[0]._id}]);
+  db.models.users.find=()=>query(users);
+  const [summary]=await service.list('',id);
+  assert.equal(summary.classroomLinked,true);
+  assert.equal(summary.active,false);
+  assert.ok(!('classroomUserId' in summary));
+  assert.equal((await service.detail('',path)).classroomUserId,'google-test');
+  const valid={revision:1,confirmed:true,classroomUserId:'google-test'};
+  for(const auth of [actor('web','assistant'),actor('mobile',null)])
+    await assert.rejects(new StudentsService(db,auth).unlinkClassroom('',path,valid),{status:403});
+  for(const change of [{confirmed:false},{revision:2},{classroomUserId:'other'}])
+    await assert.rejects(service.unlinkClassroom('',path,{...valid,...change}),{status:409});
+  const saved=await service.unlinkClassroom('',path,valid);
+  assert.deepEqual(saved,{...summary,classroomLinked:false,revision:2});
+  assert.equal(events.at(-1).action,'student.unlinkClassroom');
+  assert.equal((await service.detail('',path)).classroomUserId,undefined);
+  await assert.rejects(service.unlinkClassroom('',path,valid),{status:409});
+});

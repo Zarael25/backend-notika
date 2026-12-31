@@ -1,5 +1,17 @@
 [
   {
+    "collection": "periods",
+    "key": { "sheetFileId": 1 },
+    "unique": true,
+    "partialFilterExpression": { "sheetFileId": { "$type": "string" } }
+  },
+  {
+    "collection": "users",
+    "key": { "classroomUserId": 1 },
+    "unique": true,
+    "partialFilterExpression": { "classroomUserId": { "$type": "string" } }
+  },
+  {
     "collection": "subjects",
     "key": { "institutionId": 1, "nameKey": 1 },
     "unique": true,

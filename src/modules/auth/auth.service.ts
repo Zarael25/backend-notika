@@ -126,6 +126,18 @@ export class AuthService {
     return { user, scope, tokenHash };
   }
 
+  async confirmOwner(header:string,ownerId:string,password:string){
+    const {user,scope,tokenHash}=await this.authenticate(header);
+    if(scope.systemRole!=='owner' || user.session.channel!=='web' || String(user._id)!==ownerId)
+      throw new ForbiddenException();
+    return this.limited(digest('confirm:'+ownerId),async()=>{
+      const owner=await this.models.users.findOne({_id:ownerId,systemRole:'owner',active:true,
+        'session.tokenHash':tokenHash,'session.expiresAt':{$gt:new Date()}}).select('+passwordHash');
+      if(!await matchesPassword(password,owner?.passwordHash) || !owner)throw new UnauthorizedException();
+      return new Date();
+    });
+  }
+
   async me(header: string) {
     const { user, scope } = await this.authenticate(header);
     return { displayName: user.profile.displayName, channel: user.session.channel,
