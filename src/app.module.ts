@@ -1,3 +1,4 @@
+import { InboxModule } from './modules/notifications/inbox.module';
 import { ClassroomModule } from './modules/classroom/classroom';
 import { ClassesModule } from './modules/classes/classes.module';
 import { SubjectsModule } from './modules/subjects/subjects.module';
@@ -17,5 +18,5 @@ import { AccessModule } from './modules/access/access.module';
 
 import { AcademicModule } from './modules/academic/academic.module';
 
-@Module({ imports: [ClassroomModule, EnrollmentsModule, StudentsModule, ClassesModule, SubjectsModule, TeachersModule, CoursesModule, PeriodsModule, InstitutionsModule, GradesModule, AcademicModule, HealthModule, AuthModule, AccessModule] })
+@Module({ imports: [InboxModule, ClassroomModule, EnrollmentsModule, StudentsModule, ClassesModule, SubjectsModule, TeachersModule, CoursesModule, PeriodsModule, InstitutionsModule, GradesModule, AcademicModule, HealthModule, AuthModule, AccessModule] })
 export class AppModule {}

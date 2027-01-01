@@ -1,3 +1,4 @@
+import { publicationCheck } from './publication-check';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { AcademicService } from '../academic/academic.service';
@@ -37,20 +38,7 @@ export class GradesService {
     const grades = await m.grades.find({ classEnrollmentId, assignmentStatus: 'assigned',
       assessmentId: { $in: assessments.map(a => a._id) }, 'published.publishedAt': { $lte: now },
     }, 'assessmentId published');
-    // Follow the snapshot's own evidence. A newer draft may have a different sync attempt.
-    const attempts = await m.syncAttempts.find({
-      _id: { $in: grades.map(g => g.published.syncAttemptId) },
-      status: 'verified', studentCode: actor.user.studentCode,
-    }, 'gradeId revision reviewItemId sentScore readScore writtenAt verifiedAt');
-    const approvals = await m.reviewItems.find({
-      _id: { $in: attempts.map(a => a.reviewItemId) }, decision: 'approved',
-    }, 'gradeId revision gradeHistoryId decidedAt decidedBy ownerUserId reviewBatchId score studentCode');
-    const global=approvals.filter(a=>a.ownerUserId);
-    const owners=global.length?await m.users.find({_id:{$in:global.map(a=>a.ownerUserId)},systemRole:'owner'},'_id'):[];
-    const batches=global.length?await m.reviewBatches.find({...term,_id:{$in:global.map(a=>a.reviewBatchId)}},'ownerUserId'):[];
-    const proposals = await m.gradeHistory.find({
-      _id: { $in: approvals.map(a => a.gradeHistoryId) }, action: 'proposed',
-    }, 'gradeId revision score result');
+    const verified=await publicationCheck(m,term,grades.map(g=>g.published.syncAttemptId),[actor.user.studentCode]);
     const averages = await m.averagePublications.find({
       ...term, classEnrollmentId, supersededAt: null, publishedAt: { $lte: now },
       categoryId: { $in: group.categories.filter(c => c.averageVisible).map(c => c.id) },
@@ -63,18 +51,7 @@ export class GradesService {
         const grade = grades.find(g => g.assessmentId.equals(a._id));
         if (!grade) return [];
         const p = grade.published;
-        const sync = attempts.find(s => s._id.equals(p.syncAttemptId));
-        const approval = approvals.find(r => r._id.equals(sync?.reviewItemId));
-        const proposal = proposals.find(h => h._id.equals(approval?.gradeHistoryId));
-        if (!sync || !approval || !proposal ||
-            (approval.ownerUserId ? (approval.decidedBy || approval.score!==p.score || approval.studentCode!==actor.user.studentCode ||
-              !owners.some(u=>u._id.equals(approval.ownerUserId)) ||
-              !batches.some(b=>b._id.equals(approval.reviewBatchId) && b.ownerUserId?.equals(approval.ownerUserId))) : !approval.decidedBy) ||
-            ![sync, approval, proposal].every(row => row.gradeId.equals(grade._id) && row.revision === p.revision) ||
-            !(approval.decidedAt <= sync.writtenAt && sync.writtenAt <= sync.verifiedAt && sync.verifiedAt <= p.publishedAt) ||
-            !(p.score >= 1 && p.score <= a.maxScore) || (p.result === 'copied' && p.score !== 2) || (p.result === 'notSubmitted' && p.score !== 1) ||
-            proposal.result !== p.result || proposal.score !== p.score ||
-            sync.sentScore !== p.score || sync.readScore !== p.score) return [];
+        if(!verified(grade._id,p,a.maxScore,actor.user.studentCode))return [];
         versions.set(String(grade._id), p.version);
         return [{ id: a._id, code: a.code, title: a.title, maxScore: a.maxScore,
           score: p.score, result: p.result, publishedAt: p.publishedAt }];

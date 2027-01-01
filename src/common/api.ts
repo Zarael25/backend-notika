@@ -33,7 +33,8 @@ class ApiExceptionFilter implements ExceptionFilter {
     if(error instanceof ActivityConflict) return response.status(409).json({statusCode:409,code:error.reason});
     if(error instanceof ConflictException){
       const body=error.getResponse();
-      if(typeof body==='object' && 'code' in body && (body.code==='staleSync' || body.code==='uncertainSync'))
+      if(typeof body==='object' && 'code' in body && (body.code==='staleSync' || body.code==='uncertainSync' ||
+        body.code==='staleNotice' || body.code==='noticeRequestConflict'))
         return response.status(409).json({statusCode:409,code:body.code});
     }
     const statusCode = error instanceof HttpException ? error.getStatus() : 500;

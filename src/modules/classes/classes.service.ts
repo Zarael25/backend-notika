@@ -1,3 +1,9 @@
+import {noticeHistory,retryDeliveries} from '../notifications/history';
+import {deliverPush,availableAndroid} from '../notifications/push';
+import {previewDispatch,confirmDispatch} from '../notifications/dispatch';
+import type {NoticeInput,ConfirmNotice} from './class.dto';
+import {resolveRecipients} from '../notifications/recipients';
+import type {NoticeQuery,NoticeHistoryQuery,NoticeRetry} from './class.dto';
 import {dailySummary,attachTrace} from '../reviews/daily';
 import {approvedRows,reserveGrades,finishGrades,checkApprovals} from '../sheets/send';
 import {publishVerified} from '../sheets/verify';
@@ -36,7 +42,7 @@ import { register } from './registration';
 import type { GroupRegistration, RegistrationInput, RosterPath } from './class.dto';
 import { defaultSubjectColor } from '../subjects/schemas/subject.schema';
 import { delegated } from '../access/access.service';
-import { NotFoundException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
+import { NotFoundException, ConflictException, ForbiddenException, UnauthorizedException, Injectable } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { DatabaseService } from '../../database/database.service';
 import { record, type Event } from '../audit/record';
@@ -79,7 +85,7 @@ export class ClassesService {
     try {
       return await operation();
     } catch(error) {
-      const status=error instanceof ForbiddenException || error instanceof NotFoundException?'denied':'failed';
+      const status=error instanceof UnauthorizedException || error instanceof ForbiddenException || error instanceof NotFoundException?'denied':'failed';
       await record(this.db,{...event,status});
       throw error;
     }
@@ -367,6 +373,87 @@ export class ClassesService {
 
   private readonly filling=new Set<string>();
 
+  async noticeHistory(header:string,path:GradebookPath,query:NoticeHistoryQuery){
+    const actor=await this.actor(header,path.id,Number(path.year),'notice.history',
+      {collection:'classes',documentId:path.classId},path.classId,Number(path.ordinal));
+    return this.auditClassroom(actor.event,()=>this.db.transaction(async s=>{
+      const {result}=await noticeHistory(this.db.models,s,path,actor.id,query);
+      await this.recheckOwner(header,actor.id);
+      await record(this.db,{...actor.event,status:'success',affectedCount:result.history.length},s);
+      return result;
+    }));
+  }
+
+  async retryNotice(header:string,path:GradebookPath,input:NoticeRetry){
+    const actor=await this.actor(header,path.id,Number(path.year),'notice.retry',
+      {collection:'notificationBatches',documentId:input.batchId},path.classId,Number(path.ordinal));
+    return this.auditClassroom(actor.event,async()=>{
+      const {pushIds,inboxCount,affected}=await this.db.transaction(async s=>{
+        const changes=await retryDeliveries(this.db.models,s,path,actor.id,input);
+        await this.recheckOwner(header,actor.id);
+        await record(this.db,{...actor.event,status:'success',affectedCount:changes.affected},s);
+        return changes;
+      });
+      if(pushIds.length){
+        try{await deliverPush(this.db.models,input.batchId,undefined,pushIds);}
+        catch{console.warn('El reintento móvil quedó sin verificar. Revisa el historial.');}
+      }
+      return {batchId:input.batchId,inboxCount,pushCount:pushIds.length,affected};
+    });
+  }
+
+  async previewNotice(header:string,path:GradebookPath,input:NoticeInput){
+    const actor=await this.actor(header,path.id,Number(path.year),'notice.preview',
+      {collection:'classes',documentId:path.classId},path.classId,Number(path.ordinal));
+    return this.auditClassroom(actor.event,()=>this.db.transaction(async s=>{
+      const preview=await previewDispatch(this.db.models,s,path,actor.id,input);
+      await this.recheckOwner(header,actor.id);
+      await record(this.db,{...actor.event,status:'success',affectedCount:preview.recipientCount},s);
+      return preview;
+    }));
+  }
+
+  async confirmNotice(header:string,path:GradebookPath,input:ConfirmNotice){
+    const actor=await this.actor(header,path.id,Number(path.year),'notice.confirm',
+      {collection:'classes',documentId:path.classId},path.classId,Number(path.ordinal));
+    return this.auditClassroom(actor.event,async()=>{
+      const commit=()=>this.db.transaction(async s=>{
+        const result=await confirmDispatch(this.db.models,s,path,actor.id,input,()=>this.recheckOwner(header,actor.id));
+        await record(this.db,{...actor.event,action:result.replayed?'notice.replay':'notice.confirm',
+          target:{collection:'notificationBatches',documentId:result.batchId},
+          status:'success',affectedCount:result.replayed?0:result.recipientCount},s);
+        return result;
+      });
+      let result;
+      try{result=await commit();}
+      catch(error){
+        if((error as {code?:number})?.code!==11000)throw error;
+        throw new ConflictException({code:'noticeRequestConflict'});
+      }
+      // Never contact a transport within a transaction that MongoDB can retry.
+      if(result.pushRequested && !result.replayed){
+        try{await deliverPush(this.db.models,result.batchId);}
+        catch{console.warn('No se completó el procesamiento de avisos móviles. La bandeja se conservó.');}
+      }
+      return result;
+    });
+  }
+
+  async recipients(header:string,path:GradebookPath,query:NoticeQuery){
+    const actor=await this.actor(header,path.id,Number(path.year),'notice.recipients',
+      {collection:'classes',documentId:path.classId},path.classId,Number(path.ordinal));
+    return this.auditClassroom(actor.event,()=>this.db.transaction(async s=>{
+      const {view}=await resolveRecipients(this.db.models,s,path,query,actor.id);
+      await this.recheckOwner(header,actor.id);
+      await record(this.db,{...actor.event,status:'success',affectedCount:view.recipientCount},s);
+      const channel=await availableAndroid(this.db.models);
+      if(channel && (query.kind==='announcement' || channel.verified || channel.gradePilot) &&
+          view.recipients.some(r=>r.userId===channel.userId))
+        return {...view,pushUserId:channel.userId};
+      return view;
+    }));
+  }
+
   async verifyGrades(header:string,path:GradebookPath,input:VerifyRequest){
     const actor=await this.actor(header,path.id,Number(path.year),'sheet.verify',
       {collection:'classes',documentId:path.classId},path.classId,Number(path.ordinal));
@@ -595,7 +682,7 @@ export class ClassesService {
         throw new NotFoundException();
       const entries=await m.auditEvents.find({...scope,classId,ordinal,action:{$in:[
         'class.gradebook','grade.comparison','grade.drafts','activity.exclusions','activity.edit','activity.remove',
-        'activity.archive','activity.delete','activity.restore','sheet.sync','sheet.verify','review.daily','review.approved','review.rejected','sheet.syncPreview','sheet.headers','sheet.writeHeaders','sheet.codes','sheet.fill','sheet.read','sheet.preview','sheet.link','class.registerWork','class.importGrades',
+        'activity.archive','activity.delete','activity.restore','sheet.sync','sheet.verify','notice.recipients','notice.preview','notice.confirm','notice.replay','notice.history','notice.retry','review.daily','review.approved','review.rejected','sheet.syncPreview','sheet.headers','sheet.writeHeaders','sheet.codes','sheet.fill','sheet.read','sheet.preview','sheet.link','class.registerWork','class.importGrades',
         'class.replayImport','class.readSubmissions']}})
         .sort({createdAt:-1,_id:-1}).limit(100)
         .select('actorRole createdAt action status affectedCount academicBefore.revision academicAfter.revision').session(session).lean();

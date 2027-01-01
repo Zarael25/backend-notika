@@ -3,6 +3,7 @@ import { configureApi } from './common/api';
 import { DatabaseService } from './database/database.service';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import {configureVerifiedAndroid} from './modules/notifications/push';
 
 export async function createApp() {
   const app = await NestFactory.create(AppModule);
@@ -15,6 +16,7 @@ async function bootstrap() {
   try {
     process.loadEnvFile();
     app.get(DatabaseService).configure(process.env);
+    configureVerifiedAndroid(app.get(DatabaseService).models);
     app.enableShutdownHooks();
   } catch {
     await app.close();

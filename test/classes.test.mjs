@@ -108,6 +108,19 @@ test('classes enforce web ownership, annual limits and unique courses',async t=>
   const query={workId:'test',ordinal:1,version:'a'.repeat(64)};
   assert.equal((await send('POST',submissions,query)).status,401);
   assert.equal((await send('POST',submissions,{...query,ordinal:4})).status,400);
+  const recipients=book+'1/notice-recipients';
+  assert.equal((await send('GET',recipients+'?kind=grades')).status,401);
+  for(const q of ['','?kind=unknown','?kind=grades&activityId=bad','?kind=grades&courseId=bad','?kind=grades&userId='+id])
+    assert.equal((await send('GET',recipients+q)).status,400);
+  const notice={kind:'grades',userIds:[id],includePush:false};
+  const confirm={...notice,confirmed:true,requestId:'a'.repeat(32),stamp:'b'.repeat(64)};
+  const previewUrl=book+'1/notice-preview',confirmUrl=book+'1/notice-confirm';
+  assert.equal((await send('POST',previewUrl,notice)).status,401);
+  assert.equal((await send('POST',confirmUrl,confirm)).status,401);
+  for(const patch of [{userIds:[]},{userIds:[id,id]},{kind:'announcement'},{includePush:'true'},{score:35},{confirmed:true}])
+    assert.equal((await send('POST',previewUrl,{...notice,...patch})).status,400);
+  for(const patch of [{stamp:'x'},{requestId:''},{confirmed:false},{gradeVersions:[]}])
+    assert.equal((await send('POST',confirmUrl,{...confirm,...patch})).status,400);
   const syncBody={confirmed:true,password:'test-password',keys:['f'.repeat(64)]};
   assert.equal((await send('POST',book+'1/sync',syncBody)).status,401);
   for(const patch of [{password:''},{keys:[]},{confirmed:false},{keys:[...syncBody.keys,...syncBody.keys]},{score:39},{cell:'G6'}])
@@ -131,6 +144,9 @@ test('classes enforce web ownership, annual limits and unique courses',async t=>
     assert.equal((await send('POST',book+'1/decisions',{decision:'approved',keys:['a'.repeat(64)],reason:'Test',confirmed:true})).status,403);
     assert.equal((await send('POST',book+'1/verify',{confirmed:true,keys:syncBody.keys})).status,403);
     assert.equal((await send('POST',book+'1/sync',syncBody)).status,403);
+    assert.equal((await send('GET',book+'1/notice-recipients?kind=grades')).status,403);
+    assert.equal((await send('POST',previewUrl,notice)).status,403);
+    assert.equal((await send('POST',confirmUrl,confirm)).status,403);
     assert.equal((await send('GET',book+'1/daily')).status,403);
     assert.equal((await send('GET',book+'1/sync-preview')).status,403);
     assert.equal((await send('GET',book+'1/sheet')).status,403);
@@ -156,7 +172,7 @@ test('classes enforce web ownership, annual limits and unique courses',async t=>
     assert.equal((await send()).status,403);
     assert.equal((await send('POST','',assignment)).status,403);
   }
-  assert.equal(events.length,96);
+  assert.equal(events.length,105);
   assert.equal(events.filter(e=>e.action==='grade.audit' && e.ordinal===1).length,3);
   assert.ok(events.every(e=>e.status==='denied'));
   const spec=await (await fetch(url+'/api/docs.json')).json();

@@ -22,7 +22,7 @@ export const userSchema = defineSchema('users', {profile,preferences:{theme:choi
     session:{select:false,type:embedded({
       tokenHash:text, transport:choice('cookie','bearer'),
       refreshHash:optionalText, previousRefreshHash:optionalText, refreshExpiresAt:Date,
-      channel:choice('web','mobile'), systemRole, membershipId:ref('memberships', false), expiresAt:date,
+      channel:choice('web','mobile'), pushDeviceId:ref('devices',false), systemRole, membershipId:ref('memberships', false), expiresAt:date,
     })}}, (d, requireRule) => {
   if (d.systemRole) requireRule(d.username && !d.studentCode, 'systemRole');
   if (d.session) {

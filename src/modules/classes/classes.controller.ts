@@ -1,8 +1,8 @@
-import { Body, Controller, Get, Header, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { ApiCookieAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Credential } from '../auth/transport';
 import { CoursePath, CoursesPath } from '../courses/course.dto';
-import { VerifyRequest, SyncRequest, ReviewRequest, CodeRequest, SheetRequest, DraftInput, ExclusionInput, ActivityInput, GradebookPath, ImportInput, SubmissionQuery, WorkInput, AnnualLimitsInput, MatchInput, ClassroomPath, LinkInput, ClassInput, ClassView, GroupRegistration, RegistrationInput, RosterPath, RosterView, SubjectClassesPath, TeacherClassesPath } from './class.dto';
+import { NoticeHistoryQuery, NoticeRetry, NoticeInput, ConfirmNotice, NoticeQuery, VerifyRequest, SyncRequest, ReviewRequest, CodeRequest, SheetRequest, DraftInput, ExclusionInput, ActivityInput, GradebookPath, ImportInput, SubmissionQuery, WorkInput, AnnualLimitsInput, MatchInput, ClassroomPath, LinkInput, ClassInput, ClassView, GroupRegistration, RegistrationInput, RosterPath, RosterView, SubjectClassesPath, TeacherClassesPath } from './class.dto';
 import { ClassesService } from './classes.service';
 
 @ApiTags('Clases')
@@ -15,6 +15,40 @@ import { ClassesService } from './classes.service';
 @Controller('institutions/:id/years/:year/classes')
 export class ClassesController {
   constructor(private readonly service: ClassesService) {}
+
+  @Get(':classId/gradebook/:ordinal/notice-history') @Header('Cache-Control','no-store')
+  @ApiOperation({summary:'Consultar envíos del administrador por trimestre, clase, paralelo y tipo'})
+  history(@Credential() header:string,@Param() path:GradebookPath,@Query() query:NoticeHistoryQuery){
+    return this.service.noticeHistory(header,path,query);
+  }
+
+  @Post(':classId/gradebook/:ordinal/notice-retry') @HttpCode(200) @Header('Cache-Control','no-store')
+  @ApiOperation({summary:'Reintentar solo los canales pendientes revisados del lote original'})
+  @ApiResponse({status:409,description:'El estado cambió. Actualiza el historial.'})
+  retryNotice(@Credential() header:string,@Param() path:GradebookPath,@Body() input:NoticeRetry){
+    return this.service.retryNotice(header,path,input);
+  }
+
+  @Post(':classId/gradebook/:ordinal/notice-preview') @HttpCode(200) @Header('Cache-Control','no-store')
+  @ApiOperation({summary:'Revisar destinatarios, exclusiones, contenido y canales sin enviar'})
+  @ApiResponse({status:200,description:'Devuelve recipients, exclusions, title, message, channels y, si hay destinatarios, requestId y stamp.'})
+  previewNotice(@Credential() header:string,@Param() path:GradebookPath,@Body() input:NoticeInput){
+    return this.service.previewNotice(header,path,input);
+  }
+
+  @Post(':classId/gradebook/:ordinal/notice-confirm') @HttpCode(200) @Header('Cache-Control','no-store')
+  @ApiOperation({summary:'Confirmar la revisión y guardar un mensaje por destinatario en bandeja'})
+  @ApiResponse({status:200,description:'Devuelve batchId, requestId, recipientCount, deliveredAt, pushRequested y replayed. No contacta con Expo.'})
+  @ApiResponse({status:409,description:'Revisión desactualizada o identificador reutilizado con datos distintos.'})
+  confirmNotice(@Credential() header:string,@Param() path:GradebookPath,@Body() input:ConfirmNotice){
+    return this.service.confirmNotice(header,path,input);
+  }
+
+  @Get(':classId/gradebook/:ordinal/notice-recipients') @Header('Cache-Control','no-store')
+  @ApiOperation({summary:'Consultar destinatarios activos y versiones pendientes de aviso sin enviar mensajes'})
+  recipients(@Credential() header:string,@Param() path:GradebookPath,@Query() query:NoticeQuery){
+    return this.service.recipients(header,path,query);
+  }
 
   @Post(':classId/gradebook/:ordinal/verify') @HttpCode(200) @Header('Cache-Control','no-store')
   verify(@Credential() header:string,@Param() path:GradebookPath,@Body() input:VerifyRequest){

@@ -146,7 +146,15 @@ export class AuthService {
 
   async logout(header: string) {
     const { user, tokenHash } = await this.authenticate(header);
-    await this.models.users.updateOne({ _id: user._id, 'session.tokenHash': tokenHash },  { $unset: { session: 1 } });
+    const filter={_id:user._id,'session.tokenHash':tokenHash};
+    const clear={$unset:{session:1}};
+    if(user.session.channel==='mobile' && user.session.pushDeviceId){
+      await this.db.transaction(async session=>{
+        const result=await this.models.users.updateOne(filter,clear,{session});
+        if(result.matchedCount)await this.models.devices.updateMany({userId:user._id,active:true},
+          {$set:{active:false,pushEnabled:false},$unset:{pushToken:1}},{session});
+      });
+    }else await this.models.users.updateOne(filter,clear);
     await record(this.db,{actorUserId:user._id,actorRole:user.systemRole ?? 'student',action:'logout',
       target:{collection:'users',documentId:user._id},status:'success'});
   }

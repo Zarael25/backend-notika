@@ -210,3 +210,37 @@ export class VerifyRequest {
 export class SyncRequest extends VerifyRequest {
   @ApiProperty({writeOnly:true}) @IsString() @MaxLength(512) @Matches(/\S/) password!:string;
 }
+
+export class NoticeQuery {
+  @ApiProperty({enum:['grades','announcement']}) @IsIn(['grades','announcement']) kind!:'grades'|'announcement';
+  @ApiPropertyOptional() @ValidateIf((_,v)=>v!==undefined) @IsMongoId() courseId?:string;
+  @ApiPropertyOptional() @ValidateIf((_,v)=>v!==undefined) @IsMongoId() activityId?:string;
+}
+
+export class NoticeInput extends NoticeQuery {
+  @ApiProperty({type:[String],description:'Cuentas seleccionadas de la consulta de destinatarios'})
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(1000) @ArrayUnique()
+  @Matches(/^[a-f0-9]{24}$/,{each:true}) userIds!:string[];
+  @ApiProperty({description:'La bandeja siempre está incluida. Push queda solicitado para una fase posterior.'})
+  @IsBoolean() includePush!:boolean;
+  @ApiPropertyOptional({description:'Solo para comunicados'}) @ValidateIf((o,v)=>o.kind==='announcement'||v!==undefined)
+  @IsString() @Matches(/\S/) @MaxLength(160) title?:string;
+  @ApiPropertyOptional({description:'Solo para comunicados'}) @ValidateIf((o,v)=>o.kind==='announcement'||v!==undefined)
+  @IsString() @Matches(/\S/) @MaxLength(4000) message?:string;
+}
+
+export class ConfirmNotice extends NoticeInput {
+  @ApiProperty() @Equals(true) confirmed!:true;
+  @ApiProperty({description:'Identificador devuelto en la vista previa'}) @Matches(/^[a-f0-9]{32}$/) requestId!:string;
+  @ApiProperty({description:'Sello de la revisión que se confirma'}) @Matches(/^[a-f0-9]{64}$/) stamp!:string;
+}
+
+export class NoticeHistoryQuery {
+  @ApiProperty({enum:['grades','announcement']}) @IsIn(['grades','announcement']) kind!:'grades'|'announcement';
+  @ApiProperty() @Matches(/^[a-f0-9]{24}$/) courseId!:string;
+}
+export class NoticeRetry extends NoticeHistoryQuery {
+  @ApiProperty() @Matches(/^[a-f0-9]{24}$/) batchId!:string;
+  @ApiProperty() @Matches(/^[a-f0-9]{64}$/) stamp!:string;
+  @ApiProperty() @Equals(true) confirmed!:true;
+}

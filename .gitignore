@@ -13,3 +13,6 @@ coverage/
 *.xls
 *.xlsm
 *.csv
+
+# Base y acceso ficticio de la prueba móvil local
+.m16-local/
